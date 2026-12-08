@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "ziran/text": "latest",
+    "ziran/bytes": "latest",
     "ziran/host": "latest"
   },
   "hosts": {

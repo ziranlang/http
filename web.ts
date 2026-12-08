@@ -1,20 +1,29 @@
 // Browser host provider. This file uses browser APIs, outside the checked guest.
+const partBytes = 32768;
+const maxBytesReserved = 33554464;
+const hex = "0123456789abcdef";
+
+interface Transfer {
+  controller: AbortController;
+  result?: object;
+  timer?: ReturnType<typeof setTimeout>;
+  bytes?: Uint8Array;
+  cursor: number;
+  ready: boolean;
+  reservation: number;
+}
+
 export function prepare() {
   let next = 0,
     disposed = false;
-  const transfers = new Map<
-    number,
-    {
-      controller: AbortController;
-      result?: object;
-      timer?: ReturnType<typeof setTimeout>;
-    }
-  >();
+  const transfers = new Map<number, Transfer>();
   const error = (error: string) => ({ state: "error", error });
   function valid(q: any): boolean {
+    const binary = q?.op === "startBytes";
     if (
       !q ||
       !["GET", "POST", "PUT", "DELETE", "HEAD", "OPTIONS"].includes(q.method) ||
+      (binary && q.method !== "GET") ||
       typeof q.url !== "string" ||
       !/^https?:\/\//.test(q.url) ||
       q.url.length > 8192 ||
@@ -27,7 +36,7 @@ export function prepare() {
       q.timeout > 120000 ||
       !Number.isInteger(q.maxBytes) ||
       q.maxBytes < 1 ||
-      q.maxBytes > 5242880 ||
+      q.maxBytes > (binary ? 16777232 : 5242880) ||
       !Array.isArray(q.headers) ||
       q.headers.length > 32
     ) {
@@ -54,7 +63,7 @@ export function prepare() {
         !/[^\t\x20-\x7e]/.test(h.value)
     );
   }
-  async function transfer(q: any, t: any) {
+  async function transfer(q: any, t: Transfer) {
     try {
       const response = await fetch(q.url, {
         method: q.method,
@@ -98,6 +107,13 @@ export function prepare() {
         bytes.set(chunk, at);
         at += chunk.length;
       }
+      if (q.op === "startBytes") {
+        if (!t.result) {
+          t.bytes = bytes;
+          t.result = { state: "bytes", status: response.status, length };
+        }
+        return;
+      }
       let body: string;
       try {
         body = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
@@ -112,6 +128,24 @@ export function prepare() {
       clearTimeout(t.timer);
     }
   }
+  function readBytes(id: number, t: Transfer) {
+    if (!t.ready || !t.bytes) {
+      return error("not_ready");
+    }
+    const end = Math.min(t.bytes.length, t.cursor + partBytes);
+    let body = "";
+    for (let i = t.cursor; i < end; i++) {
+      const value = t.bytes[i];
+      body += hex[value >>> 4] + hex[value & 15];
+    }
+    t.cursor = end;
+    const last = end === t.bytes.length;
+    if (last) {
+      transfers.delete(id);
+    }
+    return { state: "chunk", body, last };
+  }
+
   return {
     call(request: string): string {
       if (disposed) {
@@ -127,14 +161,28 @@ export function prepare() {
         return JSON.stringify(error("request"));
       }
       let result: object;
-      if (q?.op === "start") {
+      if (q?.op === "start" || q?.op === "startBytes") {
+        const requested = q.op === "startBytes" ? q.maxBytes : 0;
+        let reserved = 0;
+        for (const active of transfers.values()) {
+          reserved += active.reservation;
+        }
         if (!valid(q)) {
           result = error("request");
-        } else if (transfers.size >= 8 || next === 2147483647) {
+        } else if (
+          transfers.size >= 8 ||
+          next === 2147483647 ||
+          requested > maxBytesReserved - reserved
+        ) {
           result = error("capacity");
         } else {
-          const id = ++next,
-            t: any = { controller: new AbortController() };
+          const id = ++next;
+          const t: Transfer = {
+            controller: new AbortController(),
+            cursor: 0,
+            ready: false,
+            reservation: requested
+          };
           transfers.set(id, t);
           t.timer = setTimeout(() => {
             t.result ??= error("timeout");
@@ -144,7 +192,7 @@ export function prepare() {
           result = { state: "started", id };
         }
       } else if (
-        !["poll", "cancel"].includes(q?.op) ||
+        !["poll", "cancel", "readBytes"].includes(q?.op) ||
         !Number.isInteger(q.id) ||
         q.id < 1 ||
         q.id > 2147483647
@@ -159,9 +207,15 @@ export function prepare() {
           t.controller.abort();
           transfers.delete(q.id);
           result = { state: "cancelled" };
+        } else if (q.op === "readBytes") {
+          result = readBytes(q.id, t);
         } else if (t.result) {
           result = t.result;
-          transfers.delete(q.id);
+          if (t.bytes) {
+            t.ready = true;
+          } else {
+            transfers.delete(q.id);
+          }
         } else {
           result = { state: "pending" };
         }

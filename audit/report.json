@@ -4,17 +4,17 @@
   "audit_kind": "source-review",
   "reviewer": "Codex-assisted internal review",
   "reviewed_at": "2026-12-08",
-  "source_commit": "1a708cfd1af0f7ddebfae97b4e7d0c38b3cf58c9",
+  "source_commit": "0e32760818c103be2bc985b95fbb8927b14f2e96",
   "source_files": {
-    "Http.java": "5bbdb4cbd10afcbd5f635cf119eb0e1515450e1b0005f5ba121b2abc19322288",
+    "Http.java": "15a1a884694cdbd369bb4cec5fc1443e4e19044ef3528b866c6e61ce71d4082f",
     "android.c": "91e3a57c1cc39644f9db7c9fbafc2e238ad174c2317b9be28667dc2510d75291",
-    "curl.c": "363fb0eca2618c736e3d733ba66c98abf57f770a35ce7478bf1bcd1cd6b87238",
-    "protocol.c": "825e905a025680556e72082b25765c75e76011d04a883557d678c93279eb719f",
-    "protocol.h": "3194a1946ba9075870cf25dc1bc600d9a06dc563d5da87d484936181b74fb51e",
+    "curl.c": "8a6e39dd3a700f73b30a67563e23407da170eb4713d1d3b4d260ae9d2d42012e",
+    "protocol.c": "f85d821b4df9730bf87758edfea3a4052d452be2a2cc732203f045b7011e0078",
+    "protocol.h": "3ebe139cf28547b062ad23d8dbc105441d296433cf4f94a863aa71c2ba11de98",
     "service.json": "d275002fa60a168f6a5c2985a825a696fef80efa866535c54da4d3aaf0568bcd",
-    "text.ts": "f692041a9713806ee47e72adb34d70e3a07acd99d043ae03d774a197dfa130ac",
-    "web.ts": "e7cb36d5b4b14c35e8e0f37296cdd41e380aeedd215f53fc1eddabfd6d51edc9",
-    "zx-package.json": "10e9d0963e6da470c05b67580a163c5e80a87e07b4b817c477840591757abfa0"
+    "text.ts": "ea8c717fb97cc88c72cb15dade8d6129e91f1c890441814d9002178ab97cb408",
+    "web.ts": "6e9a6d5cc9f83863d9b18dc4eafad4447db1ac759ffd6f91af37ca7ff84a2b29",
+    "zx-package.json": "5611419852967124f31b91a04e0ca280953d569ca992c496a6e9713854aaf2aa"
   },
   "status": "reviewed-with-findings",
   "findings": [
@@ -26,7 +26,7 @@
       "files": [
         "web.ts"
       ],
-      "evidence": "tools/web/build.ts calls dispose() for every service on pagehide while the runtime can still deliver pending guest ticks, so a start after dispose began a new transfer instead of reporting the service unavailable. The sibling web providers (mldsa44, ed25519, argon2id) return failure('unavailable') from a disposed flag; modules/http/web.ts had no such flag. Fixed by adding let disposed=false (web.ts:4), an early unavailable return at web.ts:117 and disposed=true in dispose() at web.ts:172; the audit probe verified the guard (22/22 checks, desktop_run cafeefee6f14e63f4622c835f5f90a77e01c). The README error paragraph now documents the behavior.",
+      "evidence": "tools/web/build.ts disposes services on pagehide while guest ticks can still occur. web.ts now gates calls with the disposed flag set by dispose(). The original browser probe verified the guard (22 checks, desktop_run cafeefee6f14e63f4622c835f5f90a77e01c). The follow-up preserved the guard before dispatching either transfer type.",
       "recommendation": "Applied here. The native providers are freed by the runtime and need no guard."
     },
     {
@@ -39,7 +39,7 @@
         "Http.java",
         "web.ts"
       ],
-      "evidence": "libcurl adds Content-Type: application/x-www-form-urlencoded for POSTFIELDS bodies when the caller does not override it (curl.c:114); browser fetch adds text/plain;charset=UTF-8 for string bodies (web.ts:61); HttpURLConnection adds neither. User-Agent and Accept-Encoding are likewise provider-inherent: curl sends and transparently decodes compressed responses via CURLOPT_ACCEPT_ENCODING (curl.c:106), the browser does the same invisibly, and Android's HttpURLConnection may negotiate gzip transparently. maxBytes consistently counts bytes after content decoding on all three providers. The README already requires an explicit Content-Type for JSON, which avoids the divergence.",
+      "evidence": "libcurl adds a form Content-Type for POSTFIELDS when the caller does not override it. Browser fetch adds a plain-text type for string request bodies. HttpURLConnection uses its own defaults. Accept-Encoding is provider-owned. Each implementation caps decoded response bytes in its read loop. The public contract asks callers to supply an explicit Content-Type for JSON.",
       "recommendation": "Documented provider difference; keep requiring explicit transport-visible headers from callers. Do not add fallback headers."
     },
     {
@@ -52,7 +52,7 @@
         "Http.java",
         "web.ts"
       ],
-      "evidence": "All three disable automatic redirects (curl.c:100 CURLOPT_FOLLOWLOCATION 0; Http.java setInstanceFollowRedirects(false); web.ts redirect:'manual'), but the browser maps the resulting opaque redirect response (status 0) to a network error (web.ts:68) while libcurl and Android report the 3xx response as an ordinary done result within the 200..599 range (protocol.c zx_http_done). Both are safe; shared envelope code must not assume one behavior.",
+      "evidence": "curl.c disables CURLOPT_FOLLOWLOCATION, Http.java uses setInstanceFollowRedirects(false), and web.ts passes redirect: manual. An opaque browser response has status 0 and fails the provider status check. Native libcurl and Android expose 3xx status, including for binary GETs.",
       "recommendation": "Documented divergence; normalize at the mesh envelope layer if callers need uniform redirect semantics."
     },
     {
@@ -63,7 +63,7 @@
       "files": [
         "Http.java"
       ],
-      "evidence": "java.net.HttpURLConnection consults the process-global CookieHandler when one is installed. The native libcurl provider explicitly ignores ~/.netrc and keeps no cookie jar (curl.c:107-108) and the browser provider sends credentials:'omit' (web.ts:64), but on Android a host application that has installed a CookieHandler would attach cookies to this module's requests. A library cannot safely clear a process-global handler.",
+      "evidence": "HttpURLConnection consults a process-global CookieHandler if the host installs one. curl.c sets CURLOPT_NETRC to CURL_NETRC_IGNORED and keeps no cookie jar. Browser fetch passes credentials: omit. The Android embedding process owns its cookie policy.",
       "recommendation": "Documented environmental dependency; hosts embedding this module should not install a process-global CookieHandler."
     },
     {
@@ -75,7 +75,7 @@
         "service.json",
         "curl.c"
       ],
-      "evidence": "curl.c:99 uses CURLOPT_PROTOCOLS_STR, which libcurl introduced in 7.85.0; service.json lists only packages [libcurl] with no version floor, so an older host toolchain fails the build rather than silently degrading. The prepare-time check for CURL_VERSION_ASYNCHDNS covers DNS capability but not the API version.",
+      "evidence": "curl.c sets CURLOPT_PROTOCOLS_STR, introduced in libcurl 7.85.0. service.json declares the package without a minimum version. An older toolchain fails to compile, and the prepare-time ASYNCHDNS check covers a separate DNS capability.",
       "recommendation": "Record or pin the libcurl floor in the build environment; an owner or build-owner decision on toolchain requirements."
     },
     {
@@ -86,15 +86,30 @@
       "files": [
         "service.json"
       ],
-      "evidence": "The module has no tests/ directory. Boundary coverage came from a temporary audit probe over the browser provider (22/22 checks including validation matrix, transport-owned header rejection, URL credentials, fragments, size/timeout bounds and the new dispose guard; desktop_run cafeefee6f14e63f4622c835f5f90a77e01c, deleted after review) and host compilation of protocol.c, curl.c and posix.c with -Wall -Wextra (desktop_run e097220287d68878e33d36c84dfec9fbec0b). Nothing re-runs this coverage automatically.",
+      "evidence": "The module has no tests/ directory. Boundary coverage came from a temporary audit probe over the browser provider (22/22 checks including validation matrix, transport-owned header rejection, URL credentials, fragments, size/timeout bounds and the new dispose guard; desktop_run cafeefee6f14e63f4622c835f5f90a77e01c, deleted after review) and host compilation of protocol.c, curl.c and posix.c with -Wall -Wextra (desktop_run e097220287d68878e33d36c84dfec9fbec0b). Nothing re-runs this coverage automatically. The binary follow-up used a temporary native and Chromium end-to-end fixture (9945c28c30a3297208d0106bac70fa82e78b) and a temporary probe of Http.java on the Moto (9afbbf5d7402443d0d625ab193518e0cc481).",
       "recommendation": "Add a standing suite when this module takes on mesh transport; owner or parent decision on scope."
+    },
+    {
+      "id": "HTTP-7",
+      "severity": "low",
+      "status": "open",
+      "title": "Binary payload reservations bound retained response bytes but do not give an exact peak heap bound",
+      "files": [
+        "curl.c",
+        "protocol.c",
+        "Http.java",
+        "web.ts",
+        "text.ts"
+      ],
+      "evidence": "The binary providers reserve maxBytes before starting and share an eight-transfer slot limit with text requests. The combined binary reservation limit is 33,554,464 bytes. Http.java copies the ByteArrayOutputStream into a byte array and web.ts concatenates received chunks, briefly retaining both representations. readBytes adds bounded hex and guest decoding allocations. A completed transfer retains its reservation until the final 32 KiB read, cancellation, or disposal. Functional fixtures exercised limit rejection, cancellation and slot reuse. Peak memory for two maximum-size responses was not measured.",
+      "recommendation": "Drain or cancel completed transfers promptly. Measure peak heap on the minimum-memory supported device before increasing limits or concurrent binary workload."
     }
   ],
   "limitations": [
     "Review covers this module's maintained source only; tests are supplementary evidence, not audited security source.",
     "libcurl, browser fetch implementations and the Android platform network stack were not line-audited; behavior is pinned at this module's boundary and delegated to platform TLS stacks.",
     "TLS certificate verification, protocol version and cipher negotiation, and any post-quantum key exchange support are entirely provider-owned; this module restricts schemes to http/https and does not select or pin any of it.",
-    "android.c and Http.java were line-reviewed but not host-compiled during this review (JNI headers require the NDK/Java toolchain used by the Android build pipeline); the focused checks ran the browser provider directly and the native validator by compilation.",
+    "The original review line-reviewed the Android bridge. The binary follow-up ran Http.java through DEX on the Moto e6 play. That probe covered the Android HTTP implementation directly. The native and Chromium fixture exercised the ZX guest API through their respective hosts.",
     "No side-channel, timing, fuzzing or penetration testing was performed; no exploit or reproduction work, per audit scope.",
     "Internal authored review only; no claim of an external independent audit.",
     "The mesh envelope, key persistence and transport layers are outside this module and were not reviewed."

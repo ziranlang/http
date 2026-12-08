@@ -1,4 +1,4 @@
-# HTTP text
+# HTTP
 
 Import `start`, `poll` and `cancel` from `modules/http/text`. This optional module
 transfers UTF-8 request and response bodies without blocking the application on
@@ -45,6 +45,21 @@ Other errors are `request`, `capacity`, `unknown`, `size`, `timeout`, `network`,
 `unavailable` and `protocol`. A host without this service returns `unavailable`,
 as does a disposed browser provider;
 the CLI rejects a target build if it cannot find the requested provider.
+
+`startBytes` issues a GET for a binary response. It takes `url`, `headers`,
+`timeout` and `maxBytes`. `pollBytes(id)` returns `pending` until the body has
+arrived or the request fails. A successful response returns `state: "bytes"`
+with the HTTP status and byte length. `readBytes(id)` consumes up to 32 KiB at
+a time and returns `state: "chunk"`, the raw bytes, and a `last` flag. An empty
+response returns one empty final chunk. The final read or `cancel(id)` releases
+the body and request ID. Reading before polling the ready response returns
+`not_ready`.
+
+The per-response binary limit is 16 MiB plus 16 bytes. The shared eight-request
+limit still applies, and binary requests reserve at most twice the per-response
+limit in total until they are consumed or cancelled. Callers should check the
+HTTP status and authenticate content before using it. The same URL, TLS, header
+and redirect rules apply to both response modes.
 
 The same wrapper can be compiled to `http.zx` with its structural `.zx.d.ts`
 interface and imported without its TypeScript implementation. Service bindings

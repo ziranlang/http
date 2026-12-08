@@ -19,10 +19,14 @@ import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
-/** Optional UTF-8 HTTP host. Requests enter through the C protocol validator. */
+/** Optional HTTP host. Requests enter through the C protocol validator. */
 public final class Http {
+    private static final int PART_BYTES = 32768;
+    private static final int MAX_BYTES_RESERVED = 33554464;
+    private static final String HEX = "0123456789abcdef";
     private static final ThreadFactory THREADS = task -> {
         Thread thread = new Thread(task, "ziran-http");
         thread.setDaemon(true);
@@ -33,6 +37,10 @@ public final class Http {
         ScheduledFuture<?> timer;
         volatile HttpURLConnection connection;
         JSONObject result;
+        byte[] bytes;
+        int cursor;
+        int reservation;
+        boolean ready;
     }
     private final HashMap<Integer, Transfer> transfers = new HashMap<>();
     private final ThreadPoolExecutor workers = new ThreadPoolExecutor(
@@ -68,6 +76,35 @@ public final class Http {
         if (t.timer != null)
             t.timer.cancel(false);
     }
+    private synchronized void completeBytes(Transfer t, int status, byte[] bytes)
+        throws JSONException {
+        if (t.result == null) {
+            JSONObject result =
+                state("bytes").put("status", status).put("length", bytes.length);
+            t.bytes = bytes;
+            complete(t, result);
+        }
+    }
+    private String readBytes(int id, Transfer t) throws JSONException {
+        if (!t.ready)
+            return error("not_ready").toString();
+        int end = Math.min(t.bytes.length, t.cursor + PART_BYTES);
+        char[] encoded = new char[(end - t.cursor) * 2];
+        for (int i = t.cursor, at = 0; i < end; i++) {
+            int value = t.bytes[i] & 255;
+            encoded[at++] = HEX.charAt(value >>> 4);
+            encoded[at++] = HEX.charAt(value & 15);
+        }
+        boolean last = end == t.bytes.length;
+        String result = state("chunk")
+                            .put("body", new String(encoded))
+                            .put("last", last)
+                            .toString();
+        t.cursor = end;
+        if (last)
+            transfers.remove(id);
+        return result;
+    }
     private void stop(Transfer t) {
         if (t.timer != null)
             t.timer.cancel(false);
@@ -82,11 +119,17 @@ public final class Http {
         try {
             JSONObject q = new JSONObject(request);
             String op = q.getString("op");
-            if (op.equals("start")) {
-                if (transfers.size() >= 8 || next == Integer.MAX_VALUE)
+            if (op.equals("start") || op.equals("startBytes")) {
+                int requested = op.equals("startBytes") ? q.getInt("maxBytes") : 0;
+                int reserved = 0;
+                for (Transfer active : transfers.values())
+                    reserved += active.reservation;
+                if (transfers.size() >= 8 || next == Integer.MAX_VALUE
+                    || requested > MAX_BYTES_RESERVED - reserved)
                     return error("capacity").toString();
                 int id = ++next;
                 Transfer t = new Transfer();
+                t.reservation = requested;
                 transfers.put(id, t);
                 try {
                     t.timer = timers.schedule(() -> {
@@ -111,11 +154,16 @@ public final class Http {
                 stop(t);
                 return state("cancelled").toString();
             }
+            if (op.equals("readBytes"))
+                return readBytes(id, t);
             if (!op.equals("poll"))
                 return error("request").toString();
             if (t.result == null)
                 return state("pending").toString();
-            transfers.remove(id);
+            if (t.bytes == null)
+                transfers.remove(id);
+            else
+                t.ready = true;
             return t.result.toString();
         } catch (Exception failure) {
             return error("request").toString();
@@ -177,12 +225,17 @@ public final class Http {
                         body.write(buffer, 0, n);
                     }
                 }
+            byte[] received = body.toByteArray();
+            if (q.getString("op").equals("startBytes")) {
+                completeBytes(t, status, received);
+                return;
+            }
             String text;
             try {
                 text = StandardCharsets.UTF_8.newDecoder()
                            .onMalformedInput(CodingErrorAction.REPORT)
                            .onUnmappableCharacter(CodingErrorAction.REPORT)
-                           .decode(ByteBuffer.wrap(body.toByteArray()))
+                           .decode(ByteBuffer.wrap(received))
                            .toString();
             } catch (CharacterCodingException malformed) {
                 complete(t, error("utf8"));

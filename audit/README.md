@@ -68,3 +68,25 @@ See report.json for the machine-readable list with evidence. Summary:
   after the review.
 - desktop_run e097220287d68878e33d36c84dfec9fbec0b: protocol.c, curl.c and storage posix.c compile clean
   with -Wall -Wextra (curl.c against curl 8.14.1 headers).
+
+## Binary GET follow-up
+
+The follow-up reviewed the current files against module commit
+`0e32760818c103be2bc985b95fbb8927b14f2e96`. The manifest hashes now cover the
+binary request validation, reserved byte budget, response ownership, and text
+API compatibility across the three providers. The providers enforce each
+transfer's byte ceiling as they read the response. Binary data remains with
+its transfer until the guest drains the final chunk, cancels, or disposes the
+service. The guest API decodes at most 32 KiB per read. The Android and browser
+providers temporarily hold a second copy when assembling a completed response,
+so the reservation limit bounds response payloads, with additional allocations
+listed under HTTP-7.
+
+- `9945c28c30a3297208d0106bac70fa82e78b` exercised the ZX guest and its native
+  libcurl and Chromium providers with 70,003 arbitrary bytes, 204 responses,
+  response-size rejection, cancellation, reservation reuse, and text with NUL
+  and Unicode characters.
+- `9afbbf5d7402443d0d625ab193518e0cc481` ran the Android Java provider on a Moto
+  e6 play over a temporary ADB reverse. It exercised the same provider
+  behaviors using DEX. JNI was reviewed as part of this module's source. The
+  device probe called Java directly.

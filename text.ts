@@ -1,5 +1,6 @@
 import { service } from "ziran/host";
 import { parseJson } from "ziran";
+import { decodeHex } from "../bytes/hex";
 import { byteLength } from "../text/utf8";
 
 export interface Header {
@@ -7,28 +8,38 @@ export interface Header {
   value: string;
 }
 
-export interface Request {
+export interface BinaryRequest {
   url: string;
-  method: "GET" | "POST" | "PUT" | "DELETE" | "HEAD" | "OPTIONS";
   headers: Header[];
-  body: string;
   timeout: number;
   maxBytes: number;
 }
 
-export type Result =
+export interface Request extends BinaryRequest {
+  method: "GET" | "POST" | "PUT" | "DELETE" | "HEAD" | "OPTIONS";
+  body: string;
+}
+
+type TransferResult =
   | { state: "started"; id: number }
   | { state: "pending" }
-  | { state: "done"; status: number; body: string }
   | { state: "cancelled" }
   | { state: "error"; error: string };
+export type Result = TransferResult | { state: "done"; status: number; body: string };
+export type BinaryResult =
+  | TransferResult
+  | { state: "bytes"; status: number; length: number }
+  | { state: "chunk"; bytes: number[]; last: boolean };
+
+const binaryLimit = 16777232;
+const partBytes = 32768;
 const transport = service("http");
 
 function integer(n: number, min: number, max: number): boolean {
   return n >= min && n <= max && Math.floor(n) === n;
 }
 
-function valid(request: Request): boolean {
+function valid(request: Request, maximum: number): boolean {
   const u = request.url;
   if (
     !(u.slice(0, 7) === "http://" || u.slice(0, 8) === "https://") ||
@@ -67,7 +78,7 @@ function valid(request: Request): boolean {
   if (
     byteLength(request.body) > 1048576 ||
     !integer(request.timeout, 1, 120000) ||
-    !integer(request.maxBytes, 1, 5242880) ||
+    !integer(request.maxBytes, 1, maximum) ||
     request.headers.length > 32
   ) {
     return false;
@@ -115,7 +126,7 @@ function valid(request: Request): boolean {
   return true;
 }
 
-function invoke(request: string): Result {
+function invoke(request: string): Result | BinaryResult {
   const response = transport(request);
   if (response === undefined) {
     return { state: "error", error: "unavailable" };
@@ -128,6 +139,8 @@ function invoke(request: string): Result {
       status?: unknown;
       body?: unknown;
       error?: unknown;
+      length?: unknown;
+      last?: unknown;
     };
     if (
       v.state === "started" &&
@@ -150,6 +163,26 @@ function invoke(request: string): Result {
     ) {
       return { state: "done", status: v.status, body: v.body };
     }
+    if (
+      v.state === "bytes" &&
+      typeof v.status === "number" &&
+      integer(v.status, 200, 599) &&
+      typeof v.length === "number" &&
+      integer(v.length, 0, binaryLimit)
+    ) {
+      return { state: "bytes", status: v.status, length: v.length };
+    }
+    if (
+      v.state === "chunk" &&
+      typeof v.body === "string" &&
+      typeof v.last === "boolean" &&
+      (v.last ? v.body.length <= partBytes * 2 : v.body.length === partBytes * 2)
+    ) {
+      const bytes = decodeHex(v.body);
+      if (bytes !== undefined) {
+        return { state: "chunk", bytes, last: v.last };
+      }
+    }
     if (v.state === "error" && typeof v.error === "string") {
       return { state: "error", error: v.error };
     }
@@ -157,33 +190,77 @@ function invoke(request: string): Result {
   return { state: "error", error: "protocol" };
 }
 
+function text(request: string): Result {
+  const result = invoke(request);
+  if (result.state === "bytes" || result.state === "chunk") {
+    return { state: "error", error: "protocol" };
+  }
+  return result;
+}
+
+function binary(request: string): BinaryResult {
+  const result = invoke(request);
+  return result.state === "done" ? { state: "error", error: "protocol" } : result;
+}
+
+function startMessage(op: string, request: Request): string {
+  return JSON.stringify({
+    op,
+    url: request.url,
+    method: request.method,
+    headers: request.headers,
+    body: request.body,
+    timeout: request.timeout,
+    maxBytes: request.maxBytes
+  });
+}
+
 export function start(request: Request): Result {
-  if (!valid(request)) {
+  if (!valid(request, 5242880)) {
     return { state: "error", error: "request" };
   }
-  return invoke(
-    JSON.stringify({
-      op: "start",
-      url: request.url,
-      method: request.method,
-      headers: request.headers,
-      body: request.body,
-      timeout: request.timeout,
-      maxBytes: request.maxBytes
-    })
-  );
+  return text(startMessage("start", request));
 }
 
 export function poll(id: number): Result {
   if (!integer(id, 1, 2147483647)) {
     return { state: "error", error: "request" };
   }
-  return invoke(JSON.stringify({ op: "poll", id }));
+  return text(JSON.stringify({ op: "poll", id }));
 }
 
 export function cancel(id: number): Result {
   if (!integer(id, 1, 2147483647)) {
     return { state: "error", error: "request" };
   }
-  return invoke(JSON.stringify({ op: "cancel", id }));
+  return text(JSON.stringify({ op: "cancel", id }));
+}
+
+export function startBytes(request: BinaryRequest): BinaryResult {
+  const get: Request = {
+    url: request.url,
+    method: "GET",
+    headers: request.headers,
+    body: "",
+    timeout: request.timeout,
+    maxBytes: request.maxBytes
+  };
+  if (!valid(get, binaryLimit)) {
+    return { state: "error", error: "request" };
+  }
+  return binary(startMessage("startBytes", get));
+}
+
+export function pollBytes(id: number): BinaryResult {
+  if (!integer(id, 1, 2147483647)) {
+    return { state: "error", error: "request" };
+  }
+  return binary(JSON.stringify({ op: "poll", id }));
+}
+
+export function readBytes(id: number): BinaryResult {
+  if (!integer(id, 1, 2147483647)) {
+    return { state: "error", error: "request" };
+  }
+  return binary(JSON.stringify({ op: "readBytes", id }));
 }

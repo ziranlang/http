@@ -46,19 +46,21 @@ int zx_http_request(ZxRuntime *r, ZxValue input, ZxHttpRequest *q) {
     return 0;
   }
   ZxValue v = field(r, parsed, "value");
-  char *op = text(r, field(r, v, "op"), 6);
+  char *op = text(r, field(r, v, "op"), 10);
   if (!op) {
     return 0;
   }
-  q->op = !strcmp(op, "start")    ? HTTP_START
-          : !strcmp(op, "poll")   ? HTTP_POLL
-          : !strcmp(op, "cancel") ? HTTP_CANCEL
-                                  : 0;
+  q->op = !strcmp(op, "start")        ? HTTP_START
+          : !strcmp(op, "startBytes") ? HTTP_START_BYTES
+          : !strcmp(op, "poll")       ? HTTP_POLL
+          : !strcmp(op, "cancel")     ? HTTP_CANCEL
+          : !strcmp(op, "readBytes")  ? HTTP_READ_BYTES
+                                      : 0;
   free(op);
   if (!q->op) {
     return 0;
   }
-  if (q->op != HTTP_START) {
+  if (q->op != HTTP_START && q->op != HTTP_START_BYTES) {
     ZxValue id = field(r, v, "id");
     if (!integer(id, 1, 2147483647)) {
       return 0;
@@ -70,9 +72,13 @@ int zx_http_request(ZxRuntime *r, ZxValue input, ZxHttpRequest *q) {
   q->method = text(r, field(r, v, "method"), 7);
   ZxValue body = field(r, v, "body"), timeout = field(r, v, "timeout"),
           max = field(r, v, "maxBytes"), headers = field(r, v, "headers");
+  long maximum = q->op == HTTP_START_BYTES ? HTTP_BYTES_LIMIT : 5242880;
   if (!q->url || !q->method || body.type != ZX_STRING || body.heap->length > 1048576 ||
-      !integer(timeout, 1, 120000) || !integer(max, 1, 5242880) ||
+      !integer(timeout, 1, 120000) || !integer(max, 1, maximum) ||
       headers.type != ZX_ARRAY || headers.heap->length > 32) {
+    return 0;
+  }
+  if (q->op == HTTP_START_BYTES && strcmp(q->method, "GET")) {
     return 0;
   }
   size_t offset = !strncmp(q->url, "https://", 8)  ? 8
@@ -193,5 +199,28 @@ ZxValue zx_http_done(ZxRuntime *r, long status, const char *body, size_t n) {
   }
   ZxValue keys[] = {zx_utf8(r, "state"), zx_utf8(r, "status"), zx_utf8(r, "body")};
   ZxValue values[] = {zx_utf8(r, "done"), zx_number(status), zx_utf8_bytes(r, body, n)};
+  return zx_json_stringify(r, zx_object(r, keys, values, 3));
+}
+
+ZxValue zx_http_bytes_ready(ZxRuntime *r, long status, size_t length) {
+  ZxValue keys[] = {zx_utf8(r, "state"), zx_utf8(r, "status"), zx_utf8(r, "length")};
+  ZxValue values[] = {zx_utf8(r, "bytes"), zx_number(status), zx_number(length)};
+  return zx_json_stringify(r, zx_object(r, keys, values, 3));
+}
+
+ZxValue zx_http_bytes_part(ZxRuntime *r, const char *bytes, size_t length, int last) {
+  static const char hex[] = "0123456789abcdef";
+  char encoded[HTTP_BYTES_PART * 2];
+  if (length > HTTP_BYTES_PART) {
+    return zx_http_error(r, "protocol");
+  }
+  for (size_t i = 0; i < length; i++) {
+    unsigned char byte = (unsigned char)bytes[i];
+    encoded[i * 2] = hex[byte >> 4];
+    encoded[i * 2 + 1] = hex[byte & 15];
+  }
+  ZxValue body = zx_utf8_bytes(r, encoded, length * 2);
+  ZxValue keys[] = {zx_utf8(r, "state"), zx_utf8(r, "body"), zx_utf8(r, "last")};
+  ZxValue values[] = {zx_utf8(r, "chunk"), body, zx_boolean(last)};
   return zx_json_stringify(r, zx_object(r, keys, values, 3));
 }

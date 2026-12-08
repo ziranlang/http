@@ -6,12 +6,12 @@
 #include <stdio.h>
 
 typedef struct {
-  int id, done, oversized;
+  int id, done, oversized, binary, ready;
   CURL *easy;
   CURLcode result;
   struct curl_slist *headers;
   char *upload, *body;
-  size_t length, capacity, limit;
+  size_t length, capacity, limit, cursor;
 } Transfer;
 
 typedef struct {
@@ -76,13 +76,19 @@ static void dispose(void *state) {
 
 static ZxValue start(ZxRuntime *r, Http *h, ZxHttpRequest *q) {
   Transfer *t = NULL;
+  size_t reserved = 0;
   for (int i = 0; i < HTTP_CAPACITY; i++) {
-    if (!h->transfers[i].id) {
-      t = &h->transfers[i];
-      break;
+    Transfer *existing = &h->transfers[i];
+    if (existing->binary) {
+      reserved += existing->limit;
+    }
+    if (!existing->id && !t) {
+      t = existing;
     }
   }
-  if (!t || h->next_id == 2147483647) {
+  int binary = q->op == HTTP_START_BYTES;
+  if (!t || h->next_id == 2147483647 ||
+      (binary && q->max_bytes > HTTP_BYTES_RESERVED - reserved)) {
     return zx_http_error(r, "capacity");
   }
   t->easy = curl_easy_init();
@@ -90,6 +96,7 @@ static ZxValue start(ZxRuntime *r, Http *h, ZxHttpRequest *q) {
     return zx_http_error(r, "network");
   }
   t->limit = q->max_bytes;
+  t->binary = binary;
 #define SET(option, value)                                                             \
   do {                                                                                 \
     if (curl_easy_setopt(t->easy, option, value) != CURLE_OK)                          \
@@ -154,7 +161,7 @@ static ZxValue call(ZxRuntime *r, void *state, ZxValue request) {
     zx_http_request_free(&q);
     return zx_http_error(r, "request");
   }
-  if (q.op == HTTP_START) {
+  if (q.op == HTTP_START || q.op == HTTP_START_BYTES) {
     ZxValue reply = start(r, h, &q);
     zx_http_request_free(&q);
     return reply;
@@ -171,6 +178,21 @@ static ZxValue call(ZxRuntime *r, void *state, ZxValue request) {
   if (q.op == HTTP_CANCEL) {
     clear(h, t);
     return zx_utf8(r, "{\"state\":\"cancelled\"}");
+  }
+  if (q.op == HTTP_READ_BYTES) {
+    if (!t->ready) {
+      return zx_http_error(r, "not_ready");
+    }
+    size_t available = t->length - t->cursor;
+    size_t size = available < HTTP_BYTES_PART ? available : HTTP_BYTES_PART;
+    int last = size == available;
+    const char *part = size ? t->body + t->cursor : "";
+    ZxValue reply = zx_http_bytes_part(r, part, size, last);
+    t->cursor += size;
+    if (last) {
+      clear(h, t);
+    }
+    return reply;
   }
   int running;
   if (curl_multi_perform(h->multi, &running) != CURLM_OK) {
@@ -195,9 +217,14 @@ static ZxValue call(ZxRuntime *r, void *state, ZxValue request) {
   }
   long status = 0;
   curl_easy_getinfo(t->easy, CURLINFO_RESPONSE_CODE, &status);
+  if (t->binary && !t->oversized && t->result == CURLE_OK && status >= 200 &&
+      status <= 599) {
+    t->ready = 1;
+    return zx_http_bytes_ready(r, status, t->length);
+  }
   ZxValue reply = t->oversized                            ? zx_http_error(r, "size")
                   : t->result == CURLE_OPERATION_TIMEDOUT ? zx_http_error(r, "timeout")
-                  : t->result != CURLE_OK
+                  : t->result != CURLE_OK || t->binary
                       ? zx_http_error(r, "network")
                       : zx_http_done(r, status, t->body ? t->body : "", t->length);
   clear(h, t);
