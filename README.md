@@ -42,7 +42,8 @@ caching disabled. Browser CORS rules still apply, and inaccessible redirects
 produce `network` errors. Hosts release outstanding work when disposed.
 
 Other errors are `request`, `capacity`, `unknown`, `size`, `timeout`, `network`,
-`unavailable` and `protocol`. A host without this service returns `unavailable`;
+`unavailable` and `protocol`. A host without this service returns `unavailable`,
+as does a disposed browser provider;
 the CLI rejects a target build if it cannot find the requested provider.
 
 The same wrapper can be compiled to `http.zx` with its structural `.zx.d.ts`

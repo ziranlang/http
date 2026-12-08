@@ -1,6 +1,7 @@
 // Browser host provider. This file uses browser APIs, outside the checked guest.
 export function prepare() {
-  let next = 0;
+  let next = 0,
+    disposed = false;
   const transfers = new Map<
     number,
     {
@@ -113,6 +114,9 @@ export function prepare() {
   }
   return {
     call(request: string): string {
+      if (disposed) {
+        return JSON.stringify(error("unavailable"));
+      }
       let q: any;
       try {
         if (request.length > 8388608) {
@@ -165,6 +169,7 @@ export function prepare() {
       return JSON.stringify(result);
     },
     dispose() {
+      disposed = true;
       for (const t of transfers.values()) {
         clearTimeout(t.timer);
         t.controller.abort();

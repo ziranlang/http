@@ -1,0 +1,124 @@
+{
+  "format": 1,
+  "module": "http",
+  "audit_kind": "source-review",
+  "reviewer": "Codex-assisted internal review",
+  "reviewed_at": "2026-12-08",
+  "source_commit": "1a708cfd1af0f7ddebfae97b4e7d0c38b3cf58c9",
+  "source_files": {
+    "Http.java": "5bbdb4cbd10afcbd5f635cf119eb0e1515450e1b0005f5ba121b2abc19322288",
+    "android.c": "91e3a57c1cc39644f9db7c9fbafc2e238ad174c2317b9be28667dc2510d75291",
+    "curl.c": "363fb0eca2618c736e3d733ba66c98abf57f770a35ce7478bf1bcd1cd6b87238",
+    "protocol.c": "825e905a025680556e72082b25765c75e76011d04a883557d678c93279eb719f",
+    "protocol.h": "3194a1946ba9075870cf25dc1bc600d9a06dc563d5da87d484936181b74fb51e",
+    "service.json": "d275002fa60a168f6a5c2985a825a696fef80efa866535c54da4d3aaf0568bcd",
+    "text.ts": "f692041a9713806ee47e72adb34d70e3a07acd99d043ae03d774a197dfa130ac",
+    "web.ts": "e7cb36d5b4b14c35e8e0f37296cdd41e380aeedd215f53fc1eddabfd6d51edc9",
+    "zx-package.json": "10e9d0963e6da470c05b67580a163c5e80a87e07b4b817c477840591757abfa0"
+  },
+  "status": "reviewed-with-findings",
+  "findings": [
+    {
+      "id": "HTTP-1",
+      "severity": "low",
+      "status": "fixed",
+      "title": "Browser provider honored operations after dispose because it lacked the disposed guard its sibling providers have",
+      "files": [
+        "web.ts"
+      ],
+      "evidence": "tools/web/build.ts calls dispose() for every service on pagehide while the runtime can still deliver pending guest ticks, so a start after dispose began a new transfer instead of reporting the service unavailable. The sibling web providers (mldsa44, ed25519, argon2id) return failure('unavailable') from a disposed flag; modules/http/web.ts had no such flag. Fixed by adding let disposed=false (web.ts:4), an early unavailable return at web.ts:117 and disposed=true in dispose() at web.ts:172; the audit probe verified the guard (22/22 checks, desktop_run cafeefee6f14e63f4622c835f5f90a77e01c). The README error paragraph now documents the behavior.",
+      "recommendation": "Applied here. The native providers are freed by the runtime and need no guard."
+    },
+    {
+      "id": "HTTP-2",
+      "severity": "low",
+      "status": "accepted",
+      "title": "Provider-inherent request header defaults diverge when the caller omits them",
+      "files": [
+        "curl.c",
+        "Http.java",
+        "web.ts"
+      ],
+      "evidence": "libcurl adds Content-Type: application/x-www-form-urlencoded for POSTFIELDS bodies when the caller does not override it (curl.c:114); browser fetch adds text/plain;charset=UTF-8 for string bodies (web.ts:61); HttpURLConnection adds neither. User-Agent and Accept-Encoding are likewise provider-inherent: curl sends and transparently decodes compressed responses via CURLOPT_ACCEPT_ENCODING (curl.c:106), the browser does the same invisibly, and Android's HttpURLConnection may negotiate gzip transparently. maxBytes consistently counts bytes after content decoding on all three providers. The README already requires an explicit Content-Type for JSON, which avoids the divergence.",
+      "recommendation": "Documented provider difference; keep requiring explicit transport-visible headers from callers. Do not add fallback headers."
+    },
+    {
+      "id": "HTTP-3",
+      "severity": "low",
+      "status": "accepted",
+      "title": "Redirect handling diverges across providers",
+      "files": [
+        "curl.c",
+        "Http.java",
+        "web.ts"
+      ],
+      "evidence": "All three disable automatic redirects (curl.c:100 CURLOPT_FOLLOWLOCATION 0; Http.java setInstanceFollowRedirects(false); web.ts redirect:'manual'), but the browser maps the resulting opaque redirect response (status 0) to a network error (web.ts:68) while libcurl and Android report the 3xx response as an ordinary done result within the 200..599 range (protocol.c zx_http_done). Both are safe; shared envelope code must not assume one behavior.",
+      "recommendation": "Documented divergence; normalize at the mesh envelope layer if callers need uniform redirect semantics."
+    },
+    {
+      "id": "HTTP-4",
+      "severity": "low",
+      "status": "accepted",
+      "title": "Android credential isolation depends on the embedding application's global cookie state",
+      "files": [
+        "Http.java"
+      ],
+      "evidence": "java.net.HttpURLConnection consults the process-global CookieHandler when one is installed. The native libcurl provider explicitly ignores ~/.netrc and keeps no cookie jar (curl.c:107-108) and the browser provider sends credentials:'omit' (web.ts:64), but on Android a host application that has installed a CookieHandler would attach cookies to this module's requests. A library cannot safely clear a process-global handler.",
+      "recommendation": "Documented environmental dependency; hosts embedding this module should not install a process-global CookieHandler."
+    },
+    {
+      "id": "HTTP-5",
+      "severity": "low",
+      "status": "accepted",
+      "title": "service.json declares libcurl without a minimum version although curl.c requires the CURLOPT_PROTOCOLS_STR API",
+      "files": [
+        "service.json",
+        "curl.c"
+      ],
+      "evidence": "curl.c:99 uses CURLOPT_PROTOCOLS_STR, which libcurl introduced in 7.85.0; service.json lists only packages [libcurl] with no version floor, so an older host toolchain fails the build rather than silently degrading. The prepare-time check for CURL_VERSION_ASYNCHDNS covers DNS capability but not the API version.",
+      "recommendation": "Record or pin the libcurl floor in the build environment; an owner or build-owner decision on toolchain requirements."
+    },
+    {
+      "id": "HTTP-6",
+      "severity": "low",
+      "status": "open",
+      "title": "No standing test suite in this module; boundary evidence is from ad hoc review probes",
+      "files": [
+        "service.json"
+      ],
+      "evidence": "The module has no tests/ directory. Boundary coverage came from a temporary audit probe over the browser provider (22/22 checks including validation matrix, transport-owned header rejection, URL credentials, fragments, size/timeout bounds and the new dispose guard; desktop_run cafeefee6f14e63f4622c835f5f90a77e01c, deleted after review) and host compilation of protocol.c, curl.c and posix.c with -Wall -Wextra (desktop_run e097220287d68878e33d36c84dfec9fbec0b). Nothing re-runs this coverage automatically.",
+      "recommendation": "Add a standing suite when this module takes on mesh transport; owner or parent decision on scope."
+    }
+  ],
+  "limitations": [
+    "Review covers this module's maintained source only; tests are supplementary evidence, not audited security source.",
+    "libcurl, browser fetch implementations and the Android platform network stack were not line-audited; behavior is pinned at this module's boundary and delegated to platform TLS stacks.",
+    "TLS certificate verification, protocol version and cipher negotiation, and any post-quantum key exchange support are entirely provider-owned; this module restricts schemes to http/https and does not select or pin any of it.",
+    "android.c and Http.java were line-reviewed but not host-compiled during this review (JNI headers require the NDK/Java toolchain used by the Android build pipeline); the focused checks ran the browser provider directly and the native validator by compilation.",
+    "No side-channel, timing, fuzzing or penetration testing was performed; no exploit or reproduction work, per audit scope.",
+    "Internal authored review only; no claim of an external independent audit.",
+    "The mesh envelope, key persistence and transport layers are outside this module and were not reviewed."
+  ],
+  "quantum": {
+    "classification": "not a cryptographic module; transport security is delegated entirely to platform TLS stacks",
+    "algorithms": [],
+    "notes": "This module implements request validation, header hygiene and transfer management; it selects no cipher suites, pins no certificates and performs no cryptography of its own. Whether a connection uses a post-quantum or hybrid key exchange depends on the host TLS provider (libcurl's TLS backend, the browser's TLS stack, or the Android platform), none of which are pinned or verified here. The mathematical post-quantum assurances recorded for modules/oqs and modules/mldsa44 do not transfer to this transport boundary."
+  },
+  "references": [
+    {
+      "title": "libcurl documentation (CURLOPT_PROTOCOLS_STR since 7.85.0, CURLOPT_FOLLOWLOCATION, CURLOPT_ACCEPT_ENCODING, multi interface; behavior verified at the module boundary with curl 8.14.1 headers)",
+      "url": "https://curl.se/libcurl/c/",
+      "accessed_at": "2026-12-08"
+    },
+    {
+      "title": "MDN fetch API (redirect manual, credentials omit, string-body Content-Type default; provider documentation)",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/fetch_API",
+      "accessed_at": "2026-12-08"
+    },
+    {
+      "title": "Android HttpURLConnection reference (transparent gzip, no global redirects by default, CookieHandler interaction; provider documentation)",
+      "url": "https://developer.android.com/reference/java/net/HttpURLConnection",
+      "accessed_at": "2026-12-08"
+    }
+  ]
+}
