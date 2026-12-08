@@ -1,0 +1,116 @@
+{
+  "assets": {
+    "files": {
+      "audit/README.md": "c07e0fc402261f585511ee65fa0adb3d2f1a8c69a115dff6138c62e0fa3ecf3e",
+      "audit/report.json": "6b7b66183bbabf9838ac8c4c4a5a2e9ccbbc53f42e6e579565673910b1a0b540"
+    }
+  },
+  "bundle": {
+    "file": "bundle.tar",
+    "sha256": "d0f6590355083fa6bf0ccfd216a04ba603dac2a0d3bccff1ea027919b72c7361"
+  },
+  "commit": "45728de78bb370b4bbfaaa8ee83b2dd014ae957f",
+  "dependencies": {
+    "ziran/host": {
+      "commit": "7d9cd1f37d4a03917ab46020bd0653f01ced53ca",
+      "source": "sibling:host"
+    },
+    "ziran/text": {
+      "commit": "4d814fcd8f345ebd25f79f3fe3cd68f0f2e39326",
+      "source": "sibling:text"
+    }
+  },
+  "dirty": false,
+  "entries": {
+    "text": {
+      "api": {
+        "entry": -1,
+        "functions": 16,
+        "modules": [
+          {
+            "exports": [
+              {
+                "name": "validBytes",
+                "type": "(arg0: Array<number>) => boolean"
+              }
+            ],
+            "id": "../bytes/array.ts"
+          },
+          {
+            "exports": [
+              {
+                "name": "concat",
+                "type": "(arg0: Array<string>) => string"
+              }
+            ],
+            "id": "../text/concat.ts"
+          },
+          {
+            "exports": [
+              {
+                "name": "decodeUtf8",
+                "type": "(arg0: Array<number>) => string | void"
+              },
+              {
+                "name": "encodeUtf8",
+                "type": "(arg0: string) => Array<number>"
+              },
+              {
+                "name": "byteLength",
+                "type": "(arg0: string) => number"
+              }
+            ],
+            "id": "../text/utf8.ts"
+          },
+          {
+            "exports": [
+              {
+                "name": "cancel",
+                "type": "(arg0: number) => { \"id\": number; \"state\": \"started\"; } | { \"state\": \"pending\"; } | { \"body\": string; \"status\": number; \"state\": \"done\"; } | { \"state\": \"cancelled\"; } | { \"error\": string; \"state\": \"error\"; }"
+              },
+              {
+                "name": "poll",
+                "type": "(arg0: number) => { \"id\": number; \"state\": \"started\"; } | { \"state\": \"pending\"; } | { \"body\": string; \"status\": number; \"state\": \"done\"; } | { \"state\": \"cancelled\"; } | { \"error\": string; \"state\": \"error\"; }"
+              },
+              {
+                "name": "start",
+                "type": "(arg0: { \"maxBytes\": number; \"timeout\": number; \"body\": string; \"headers\": Array<{ \"value\": string; \"name\": string; }>; \"method\": \"GET\" | \"POST\" | \"PUT\" | \"DELETE\" | \"HEAD\" | \"OPTIONS\"; \"url\": string; }) => { \"id\": number; \"state\": \"started\"; } | { \"state\": \"pending\"; } | { \"body\": string; \"status\": number; \"state\": \"done\"; } | { \"state\": \"cancelled\"; } | { \"error\": string; \"state\": \"error\"; }"
+              }
+            ],
+            "id": "text.ts"
+          }
+        ],
+        "services": [
+          "http"
+        ],
+        "view": -1
+      },
+      "file": "text.zx",
+      "interface": "text.zx.d.ts",
+      "interface_sha256": "e77db344220fdcad32edd29f93d429955c85ca7fe556f32f092d29a42903727f",
+      "kind": "library",
+      "sha256": "b15744bdf9888bfe20d4d3a2539d14aaab0f99146522ebfa5cf370a5b6318310",
+      "source": "text.ts"
+    }
+  },
+  "format": 1,
+  "hosts": {
+    "files": {
+      "Http.java": "5bbdb4cbd10afcbd5f635cf119eb0e1515450e1b0005f5ba121b2abc19322288",
+      "android.c": "91e3a57c1cc39644f9db7c9fbafc2e238ad174c2317b9be28667dc2510d75291",
+      "curl.c": "363fb0eca2618c736e3d733ba66c98abf57f770a35ce7478bf1bcd1cd6b87238",
+      "protocol.c": "825e905a025680556e72082b25765c75e76011d04a883557d678c93279eb719f",
+      "protocol.h": "3194a1946ba9075870cf25dc1bc600d9a06dc563d5da87d484936181b74fb51e",
+      "service.json": "d275002fa60a168f6a5c2985a825a696fef80efa866535c54da4d3aaf0568bcd",
+      "web.ts": "e7cb36d5b4b14c35e8e0f37296cdd41e380aeedd215f53fc1eddabfd6d51edc9"
+    },
+    "service": "service.json"
+  },
+  "name": "ziran/http",
+  "toolchain": {
+    "commit": "729d38c37d32d2508a46aa01551d04629ce0c31f",
+    "compiler_sha256": "9e5a987985393a644c3b7581817c11b4aa3708e283c6c0fe6d95170ae169230a",
+    "repository": "ziran/tao",
+    "ziran_sha256": "840363c61122ea2f83415205eb6d8d645bb4adc4c9b4e738528b6a0136156308"
+  }
+}
