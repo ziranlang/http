@@ -9,8 +9,8 @@
     }
   },
   "dependencies": {
-    "ziran/text": "latest",
-    "ziran/bytes": "latest",
+    "ziran/text": "bc65d4ef4ee2de387714e399156c65e0d30dc2f2",
+    "ziran/bytes": "25e97214560bb32cd4a2d17e29b17e7a6a524a97",
     "ziran/host": "latest"
   },
   "hosts": {

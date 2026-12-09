@@ -14,7 +14,7 @@
     "service.json": "d275002fa60a168f6a5c2985a825a696fef80efa866535c54da4d3aaf0568bcd",
     "text.ts": "ea8c717fb97cc88c72cb15dade8d6129e91f1c890441814d9002178ab97cb408",
     "web.ts": "6e9a6d5cc9f83863d9b18dc4eafad4447db1ac759ffd6f91af37ca7ff84a2b29",
-    "zx-package.json": "5611419852967124f31b91a04e0ca280953d569ca992c496a6e9713854aaf2aa"
+    "zx-package.json": "ab34f9ba98f887eb2d6d45c259dd885b040dc217db7cb423054517cfcd2f9edb"
   },
   "status": "reviewed-with-findings",
   "findings": [
