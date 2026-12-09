@@ -94,3 +94,8 @@ listed under HTTP-7.
 The Android lifecycle follow-up reviewed the `Http.java` constructor change
 against `56f20cc`. The provider accepts the application context for windowless
 Android runtimes. It does not retain the context or use it for connections.
+
+The native HTTP follow-up reviewed `2cb44f7`, which adds the fixed public
+`waozi-http/1.0` User-Agent. An explicit User-Agent in the validated caller
+headers takes precedence. The source permits HTTP and HTTPS, disables
+redirect following and netrc credentials, and bounds response payloads.

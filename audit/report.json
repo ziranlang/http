@@ -8,7 +8,7 @@
   "source_files": {
     "Http.java": "98ecd3689087447bb4e16635d46e9aca8a2437d79a68b01192acd71767616bd6",
     "android.c": "91e3a57c1cc39644f9db7c9fbafc2e238ad174c2317b9be28667dc2510d75291",
-    "curl.c": "8a6e39dd3a700f73b30a67563e23407da170eb4713d1d3b4d260ae9d2d42012e",
+    "curl.c": "8d97fef95a5b994a6457e27e761135aabbdfeabb7278dc5e9777b97927c6e4b2",
     "protocol.c": "f85d821b4df9730bf87758edfea3a4052d452be2a2cc732203f045b7011e0078",
     "protocol.h": "3ebe139cf28547b062ad23d8dbc105441d296433cf4f94a863aa71c2ba11de98",
     "service.json": "d275002fa60a168f6a5c2985a825a696fef80efa866535c54da4d3aaf0568bcd",
@@ -134,6 +134,16 @@
       "title": "Android HttpURLConnection reference (transparent gzip, no global redirects by default, CookieHandler interaction; provider documentation)",
       "url": "https://developer.android.com/reference/java/net/HttpURLConnection",
       "accessed_at": "2026-12-08"
+    },
+    {
+      "title": "libcurl User-Agent option and explicit header precedence",
+      "url": "https://curl.se/libcurl/c/CURLOPT_USERAGENT.html",
+      "accessed_at": "2026-12-09"
+    },
+    {
+      "title": "libcurl custom request headers",
+      "url": "https://curl.se/libcurl/c/CURLOPT_HTTPHEADER.html",
+      "accessed_at": "2026-12-09"
     }
   ],
   "follow_up_reviews": [
@@ -145,6 +155,15 @@
         "zx-package.json"
       ],
       "scope": "Compared the changed manifest pins against the exact registered Tao cohort commits for ziran/host. Other source fingerprints match the preceding review."
+    },
+    {
+      "reviewed_at": "2026-12-09",
+      "reviewer": "Codex-assisted internal review",
+      "source_commit": "2cb44f75369e69451c15ba09707db23b5aa79fae",
+      "files": [
+        "curl.c"
+      ],
+      "scope": "Reviewed the added static User-Agent, the validated explicit header path and libcurl's header precedence. The enclosing request setup restricts the transport schemes, disables redirects and netrc and uses the existing bounded response path."
     }
   ]
 }
