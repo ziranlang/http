@@ -111,6 +111,7 @@ static ZxValue start(ZxRuntime *r, Http *h, ZxHttpRequest *q) {
   SET(CURLOPT_WRITEDATA, t);
   SET(CURLOPT_PRIVATE, t);
   SET(CURLOPT_ACCEPT_ENCODING, "");
+  SET(CURLOPT_USERAGENT, "waozi-http/1.0");
   /* Never infer credentials from ~/.netrc or retain a shared cookie jar. */
   SET(CURLOPT_NETRC, (long)CURL_NETRC_IGNORED);
   if (!strcmp(q->method, "HEAD")) {
