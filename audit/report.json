@@ -14,7 +14,7 @@
     "service.json": "d275002fa60a168f6a5c2985a825a696fef80efa866535c54da4d3aaf0568bcd",
     "text.ts": "ea8c717fb97cc88c72cb15dade8d6129e91f1c890441814d9002178ab97cb408",
     "web.ts": "6e9a6d5cc9f83863d9b18dc4eafad4447db1ac759ffd6f91af37ca7ff84a2b29",
-    "zx-package.json": "ab34f9ba98f887eb2d6d45c259dd885b040dc217db7cb423054517cfcd2f9edb"
+    "zx-package.json": "144a07e1bfe45d8a3dd92b71f1d5987efa3ba0f591848984b9720f35dbc69773"
   },
   "status": "reviewed-with-findings",
   "findings": [
@@ -134,6 +134,17 @@
       "title": "Android HttpURLConnection reference (transparent gzip, no global redirects by default, CookieHandler interaction; provider documentation)",
       "url": "https://developer.android.com/reference/java/net/HttpURLConnection",
       "accessed_at": "2026-12-08"
+    }
+  ],
+  "follow_up_reviews": [
+    {
+      "reviewed_at": "2026-12-09",
+      "reviewer": "Codex-assisted internal review",
+      "source_commit": "66333d74a465e3d2b7ee7d67bf500774ce608276",
+      "files": [
+        "zx-package.json"
+      ],
+      "scope": "Compared the changed manifest pins against the exact registered Tao cohort commits for ziran/host. Other source fingerprints match the preceding review."
     }
   ]
 }
