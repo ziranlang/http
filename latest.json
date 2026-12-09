@@ -1,22 +1,22 @@
 {
   "assets": {
     "files": {
-      "audit/README.md": "1cb58db6a8be6cf151d878b04b7b69c5ba2efb2d151816c02f27cd2fcae177d3",
-      "audit/report.json": "e0d3a1630e0ae5bf2fd1b73b5aedad489a202f9115fb4b22e7bdad3bc9223a9c"
+      "audit/README.md": "1295e4abeeb7ad632d08575785e3ade9d7f385d033d34064f39fa30e98109404",
+      "audit/report.json": "d95d73ff9ae14c4fcfbe91015bcad784c6f76fcc47a0dc7fe96ae6410316f421"
     }
   },
   "bundle": {
     "file": "bundle.tar",
-    "sha256": "0a15bba43da27cb38120cdb2770337658f22a6bc2138c49debbdb592683386ef"
+    "sha256": "d25e8940d8b31d590cafba59190bdaf3bec028ac27a3e0ded816eed7d4964c4b"
   },
-  "commit": "56f20cc68e6b440bcfcdeca67a46f957b7781d50",
+  "commit": "66333d74a465e3d2b7ee7d67bf500774ce608276",
   "dependencies": {
     "ziran/bytes": {
       "commit": "25e97214560bb32cd4a2d17e29b17e7a6a524a97",
       "source": "sibling:bytes"
     },
     "ziran/host": {
-      "commit": "32bea79daf8cd07fc531f5d6a7986238c261c45b",
+      "commit": "824715902e286f220c243b5d70a6bc5e2616ec50",
       "source": "sibling:host"
     },
     "ziran/text": {
@@ -129,7 +129,7 @@
   "format": 1,
   "hosts": {
     "files": {
-      "Http.java": "15a1a884694cdbd369bb4cec5fc1443e4e19044ef3528b866c6e61ce71d4082f",
+      "Http.java": "98ecd3689087447bb4e16635d46e9aca8a2437d79a68b01192acd71767616bd6",
       "android.c": "91e3a57c1cc39644f9db7c9fbafc2e238ad174c2317b9be28667dc2510d75291",
       "curl.c": "8a6e39dd3a700f73b30a67563e23407da170eb4713d1d3b4d260ae9d2d42012e",
       "protocol.c": "f85d821b4df9730bf87758edfea3a4052d452be2a2cc732203f045b7011e0078",
@@ -141,8 +141,8 @@
   },
   "name": "ziran/http",
   "toolchain": {
-    "commit": "e2ac4934645fd3dd80db5238dec520d89181b27e",
-    "compiler_sha256": "cc43fbca10867df1a7fa9d298ee6bf07bfd5c7f4f2bd2864c9cab2620d6a3042",
+    "commit": "aef9041f9353835634a36c42168190ecd056345e",
+    "compiler_sha256": "cd222ddd855a3896efdc15aa8d1d76907661c46e3d86afd320bd7aacc804ba44",
     "repository": "ziran/tao",
     "ziran_sha256": "840363c61122ea2f83415205eb6d8d645bb4adc4c9b4e738528b6a0136156308"
   }
