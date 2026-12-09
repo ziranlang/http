@@ -21,11 +21,13 @@ Timeouts are milliseconds, from 1 to 120,000. Response limits are bytes after
 HTTP content decoding, from 1 to 5,242,880. Request bodies are at most 1,048,576
 UTF-8 bytes. Invalid UTF-8 responses fail with `utf8`; embedded NULs and Unicode
 remain intact. Done results carry `etag`, the response's entity tag when the
-host received one (an empty string otherwise), so callers can send cached
-representations back as `If-None-Match` request headers; a matching tag then
-answers `done` with status 304 and an empty body. There are at most eight outstanding requests, including completed
-requests whose results have not yet been polled. Polling a terminal result or
-cancelling consumes its ID. IDs are not reused within a host instance.
+host received a well-formed one (an empty string otherwise). Callers can send
+it back in an `If-None-Match` request header; a matching tag answers `done`
+with status 304 and an empty body. Browsers expose the tag only when the
+server lists `ETag` in `Access-Control-Expose-Headers`. There are at most
+eight outstanding requests, including completed requests whose results have
+not yet been polled. Polling a terminal result or cancelling consumes its ID.
+IDs are not reused within a host instance.
 
 The supported methods are GET, POST, PUT, DELETE, HEAD and OPTIONS. GET and HEAD
 require empty bodies. Header names and values are checked before dispatch;

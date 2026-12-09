@@ -243,7 +243,7 @@ public final class Http {
             }
             JSONObject done = state("done").put("status", status).put("body", text);
             String etag = connection.getHeaderField("ETag");
-            if (etag != null && !etag.isEmpty())
+            if (entityTag(etag))
                 done.put("etag", etag);
             complete(t, done);
         } catch (java.net.SocketTimeoutException failure) {
@@ -264,5 +264,16 @@ public final class Http {
         transfers.clear();
         workers.shutdownNow();
         timers.shutdownNow();
+    }
+
+    private static boolean entityTag(String tag) {
+        if (tag == null || tag.isEmpty() || tag.length() > 256)
+            return false;
+        for (int i = 0; i < tag.length(); i++) {
+            char c = tag.charAt(i);
+            if (c < 33 || c > 126)
+                return false;
+        }
+        return true;
     }
 }

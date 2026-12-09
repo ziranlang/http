@@ -200,12 +200,12 @@ ZxValue zx_http_done(ZxRuntime *r, long status, const char *body, size_t n,
   }
   size_t length = etag ? strlen(etag) : 0;
   if (length > 256) {
-    return zx_http_error(r, "protocol");
+    length = 0;
   }
   for (size_t i = 0; i < length; i++) {
     unsigned char c = (unsigned char)etag[i];
-    if (c < 32 || c > 126) {
-      return zx_http_error(r, "protocol");
+    if (c < 33 || c > 126) {
+      length = 0;
     }
   }
   ZxValue keys[4], values[4];
