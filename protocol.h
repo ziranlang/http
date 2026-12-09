@@ -26,7 +26,7 @@ typedef struct {
 int zx_http_request(ZxRuntime *, ZxValue, ZxHttpRequest *);
 void zx_http_request_free(ZxHttpRequest *);
 ZxValue zx_http_error(ZxRuntime *, const char *);
-ZxValue zx_http_done(ZxRuntime *, long, const char *, size_t);
+ZxValue zx_http_done(ZxRuntime *, long, const char *, size_t, const char *);
 ZxValue zx_http_bytes_ready(ZxRuntime *, long, size_t);
 ZxValue zx_http_bytes_part(ZxRuntime *, const char *, size_t, int);
 int zx_http_utf8(const unsigned char *, size_t);

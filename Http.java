@@ -241,7 +241,11 @@ public final class Http {
                 complete(t, error("utf8"));
                 return;
             }
-            complete(t, state("done").put("status", status).put("body", text));
+            JSONObject done = state("done").put("status", status).put("body", text);
+            String etag = connection.getHeaderField("ETag");
+            if (etag != null && !etag.isEmpty())
+                done.put("etag", etag);
+            complete(t, done);
         } catch (java.net.SocketTimeoutException failure) {
             complete(t, error("timeout"));
         } catch (Exception failure) {

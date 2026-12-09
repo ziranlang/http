@@ -25,7 +25,8 @@ type TransferResult =
   | { state: "pending" }
   | { state: "cancelled" }
   | { state: "error"; error: string };
-export type Result = TransferResult | { state: "done"; status: number; body: string };
+export type Result =
+  TransferResult | { state: "done"; status: number; body: string; etag: string };
 export type BinaryResult =
   | TransferResult
   | { state: "bytes"; status: number; length: number }
@@ -138,6 +139,7 @@ function invoke(request: string): Result | BinaryResult {
       id?: unknown;
       status?: unknown;
       body?: unknown;
+      etag?: unknown;
       error?: unknown;
       length?: unknown;
       last?: unknown;
@@ -161,7 +163,12 @@ function invoke(request: string): Result | BinaryResult {
       integer(v.status, 200, 599) &&
       typeof v.body === "string"
     ) {
-      return { state: "done", status: v.status, body: v.body };
+      return {
+        state: "done",
+        status: v.status,
+        body: v.body,
+        etag: typeof v.etag === "string" ? v.etag : ""
+      };
     }
     if (
       v.state === "bytes" &&

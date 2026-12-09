@@ -13,14 +13,17 @@ const request = start({
   timeout:10000, maxBytes:65536,
 });
 // Keep the ID when state is "started". Poll it on subsequent application ticks;
-// handle "pending", "done" (status/body), or "error" (error code).
+// handle "pending", "done" (status/body/etag), or "error" (error code).
 // cancel(id) releases a request when its owner no longer needs it.
 ```
 
 Timeouts are milliseconds, from 1 to 120,000. Response limits are bytes after
 HTTP content decoding, from 1 to 5,242,880. Request bodies are at most 1,048,576
 UTF-8 bytes. Invalid UTF-8 responses fail with `utf8`; embedded NULs and Unicode
-remain intact. There are at most eight outstanding requests, including completed
+remain intact. Done results carry `etag`, the response's entity tag when the
+host received one (an empty string otherwise), so callers can send cached
+representations back as `If-None-Match` request headers; a matching tag then
+answers `done` with status 304 and an empty body. There are at most eight outstanding requests, including completed
 requests whose results have not yet been polled. Polling a terminal result or
 cancelling consumes its ID. IDs are not reused within a host instance.
 

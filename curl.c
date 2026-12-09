@@ -10,7 +10,7 @@ typedef struct {
   CURL *easy;
   CURLcode result;
   struct curl_slist *headers;
-  char *upload, *body;
+  char *upload, *body, *etag;
   size_t length, capacity, limit, cursor;
 } Transfer;
 
@@ -53,6 +53,35 @@ static size_t receive(char *bytes, size_t size, size_t count, void *state) {
   return n;
 }
 
+static size_t inspect(char *bytes, size_t size, size_t count, void *state) {
+  Transfer *t = state;
+  size_t n = size * count;
+  if (n < 6 || strncasecmp(bytes, "etag:", 5)) {
+    return n;
+  }
+  size_t start = 5;
+  while (start < n && (bytes[start] == ' ' || bytes[start] == '\t')) {
+    start++;
+  }
+  size_t end = n;
+  while (end > start && (bytes[end - 1] == '\r' || bytes[end - 1] == '\n' ||
+                         bytes[end - 1] == ' ' || bytes[end - 1] == '\t')) {
+    end--;
+  }
+  if (end <= start || end - start > 256) {
+    return n;
+  }
+  char *etag = malloc(end - start + 1);
+  if (!etag) {
+    return n;
+  }
+  memcpy(etag, bytes + start, end - start);
+  etag[end - start] = '\0';
+  free(t->etag);
+  t->etag = etag;
+  return n;
+}
+
 static void clear(Http *h, Transfer *t) {
   if (t->easy) {
     curl_multi_remove_handle(h->multi, t->easy);
@@ -61,6 +90,7 @@ static void clear(Http *h, Transfer *t) {
   curl_slist_free_all(t->headers);
   free(t->upload);
   free(t->body);
+  free(t->etag);
   memset(t, 0, sizeof *t);
 }
 
@@ -109,6 +139,8 @@ static ZxValue start(ZxRuntime *r, Http *h, ZxHttpRequest *q) {
   SET(CURLOPT_TIMEOUT_MS, q->timeout);
   SET(CURLOPT_WRITEFUNCTION, receive);
   SET(CURLOPT_WRITEDATA, t);
+  SET(CURLOPT_HEADERFUNCTION, inspect);
+  SET(CURLOPT_HEADERDATA, t);
   SET(CURLOPT_PRIVATE, t);
   SET(CURLOPT_ACCEPT_ENCODING, "");
   SET(CURLOPT_USERAGENT, "waozi-http/1.0");
@@ -223,11 +255,12 @@ static ZxValue call(ZxRuntime *r, void *state, ZxValue request) {
     t->ready = 1;
     return zx_http_bytes_ready(r, status, t->length);
   }
-  ZxValue reply = t->oversized                            ? zx_http_error(r, "size")
-                  : t->result == CURLE_OPERATION_TIMEDOUT ? zx_http_error(r, "timeout")
-                  : t->result != CURLE_OK || t->binary
-                      ? zx_http_error(r, "network")
-                      : zx_http_done(r, status, t->body ? t->body : "", t->length);
+  ZxValue reply =
+      t->oversized                            ? zx_http_error(r, "size")
+      : t->result == CURLE_OPERATION_TIMEDOUT ? zx_http_error(r, "timeout")
+      : t->result != CURLE_OK || t->binary
+          ? zx_http_error(r, "network")
+          : zx_http_done(r, status, t->body ? t->body : "", t->length, t->etag);
   clear(h, t);
   return reply;
 }

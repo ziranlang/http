@@ -121,7 +121,12 @@ export function prepare() {
         t.result ??= error("utf8");
         return;
       }
-      t.result ??= { state: "done", status: response.status, body };
+      t.result ??= {
+        state: "done",
+        status: response.status,
+        body,
+        etag: response.headers.get("etag") ?? ""
+      };
     } catch {
       t.result ??= error("network");
     } finally {

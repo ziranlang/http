@@ -190,16 +190,37 @@ int zx_http_utf8(const unsigned char *s, size_t n) {
   return 1;
 }
 
-ZxValue zx_http_done(ZxRuntime *r, long status, const char *body, size_t n) {
+ZxValue zx_http_done(ZxRuntime *r, long status, const char *body, size_t n,
+                     const char *etag) {
   if (status < 200 || status > 599) {
     return zx_http_error(r, "network");
   }
   if (!zx_http_utf8((const unsigned char *)body, n)) {
     return zx_http_error(r, "utf8");
   }
-  ZxValue keys[] = {zx_utf8(r, "state"), zx_utf8(r, "status"), zx_utf8(r, "body")};
-  ZxValue values[] = {zx_utf8(r, "done"), zx_number(status), zx_utf8_bytes(r, body, n)};
-  return zx_json_stringify(r, zx_object(r, keys, values, 3));
+  size_t length = etag ? strlen(etag) : 0;
+  if (length > 256) {
+    return zx_http_error(r, "protocol");
+  }
+  for (size_t i = 0; i < length; i++) {
+    unsigned char c = (unsigned char)etag[i];
+    if (c < 32 || c > 126) {
+      return zx_http_error(r, "protocol");
+    }
+  }
+  ZxValue keys[4], values[4];
+  size_t count = 0;
+  keys[count] = zx_utf8(r, "state");
+  values[count++] = zx_utf8(r, "done");
+  keys[count] = zx_utf8(r, "status");
+  values[count++] = zx_number(status);
+  keys[count] = zx_utf8(r, "body");
+  values[count++] = zx_utf8_bytes(r, body, n);
+  if (length) {
+    keys[count] = zx_utf8(r, "etag");
+    values[count++] = zx_utf8_bytes(r, etag, length);
+  }
+  return zx_json_stringify(r, zx_object(r, keys, values, count));
 }
 
 ZxValue zx_http_bytes_ready(ZxRuntime *r, long status, size_t length) {
