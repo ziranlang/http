@@ -108,3 +108,16 @@ their review hashes and the manifest pins match the current cohort.
 The package dependency follow-up reviewed `7586aa0`. The
 manifest aligns the exact dependency commits with the shared C bytes
 revision. The previously reviewed provider source hashes matched.
+
+The SDK follow-up reviewed `2219d99`. Traced optional ETags from receipt to
+the completed text result in curl, Java and browser providers. Native code
+validates bounded visible ASCII and omits rejected values. The browser
+passes through the header exposed by Fetch. Reviewed the resulting provider
+differences and tracked them as HTTP-8.
+
+HTTP-8 remains open. Native providers bound optional response ETags to 256
+visible ASCII characters. The browser uses the value exposed by Fetch.
+Deployed cross-origin ETag exposure remains unverified.
+
+The declaration refresh advances the peer manifest pins for
+ziran/bytes@346b36e1d0ea, ziran/host@3e9b517b8be8, ziran/text@699ee8292af7.

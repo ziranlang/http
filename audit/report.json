@@ -6,15 +6,15 @@
   "reviewed_at": "2026-12-09",
   "source_commit": "56f20cc68e6b440bcfcdeca67a46f957b7781d50",
   "source_files": {
-    "Http.java": "98ecd3689087447bb4e16635d46e9aca8a2437d79a68b01192acd71767616bd6",
+    "Http.java": "8fd4d65ed89d21a9f6267e866c81316a33f0cccbe9dc6ff4b463122fe54930ab",
     "android.c": "91e3a57c1cc39644f9db7c9fbafc2e238ad174c2317b9be28667dc2510d75291",
-    "curl.c": "8d97fef95a5b994a6457e27e761135aabbdfeabb7278dc5e9777b97927c6e4b2",
-    "protocol.c": "f85d821b4df9730bf87758edfea3a4052d452be2a2cc732203f045b7011e0078",
-    "protocol.h": "3ebe139cf28547b062ad23d8dbc105441d296433cf4f94a863aa71c2ba11de98",
+    "curl.c": "97054cee65a94653378d37526ab7154195581e8065ae17676e52c3e08fc9f708",
+    "protocol.c": "9b63e6e57222c47ee80fc9c465811caab7c606b6554c643d59006be9d4b935a2",
+    "protocol.h": "bed379540e06ddc446b1b75181e7c518570d36248fa4cc9e6af377be91499bf1",
     "service.json": "d275002fa60a168f6a5c2985a825a696fef80efa866535c54da4d3aaf0568bcd",
-    "text.ts": "ea8c717fb97cc88c72cb15dade8d6129e91f1c890441814d9002178ab97cb408",
-    "web.ts": "6e9a6d5cc9f83863d9b18dc4eafad4447db1ac759ffd6f91af37ca7ff84a2b29",
-    "zx-package.json": "70577081830b3a649d68227776ec4c86fd6cc475903d38f33c47dea569b7d356"
+    "text.ts": "f3a8be3fd36801291f3a73d95474365a2f0e9fb254865cc66aebfbbc180b7c38",
+    "web.ts": "72e3842663402fc00c571df3519019a502b4ecf196904509cd83121117bf0fb9",
+    "zx-package.json": "349b12121fef83f8fd87eebbf553e85672c505f81eae896c020a982cc7e53f57"
   },
   "status": "reviewed-with-findings",
   "findings": [
@@ -103,6 +103,21 @@
       ],
       "evidence": "The binary providers reserve maxBytes before starting and share an eight-transfer slot limit with text requests. The combined binary reservation limit is 33,554,464 bytes. Http.java copies the ByteArrayOutputStream into a byte array and web.ts concatenates received chunks, briefly retaining both representations. readBytes adds bounded hex and guest decoding allocations. A completed transfer retains its reservation until the final 32 KiB read, cancellation, or disposal. Functional fixtures exercised limit rejection, cancellation and slot reuse. Peak memory for two maximum-size responses was not measured.",
       "recommendation": "Drain or cancel completed transfers promptly. Measure peak heap on the minimum-memory supported device before increasing limits or concurrent binary workload."
+    },
+    {
+      "id": "HTTP-8",
+      "severity": "low",
+      "status": "open",
+      "title": "Response ETag handling differs across providers",
+      "files": [
+        "Http.java",
+        "curl.c",
+        "protocol.c",
+        "text.ts",
+        "web.ts"
+      ],
+      "evidence": "Curl and Java omit ETags that exceed 256 characters or contain bytes outside visible ASCII. These checks cover transport bounds. They accept some values outside the entity-tag grammar and omit legal values containing obs-text. Browser Fetch returns the exposed response header without the native bound. Cross-origin sources must expose ETag before Fetch makes it available.",
+      "recommendation": "Define a shared optional ETag format and size policy, apply it before returning completed results on each platform, and verify header exposure on the deployed cross-origin path."
     }
   ],
   "limitations": [
@@ -144,6 +159,11 @@
       "title": "libcurl custom request headers",
       "url": "https://curl.se/libcurl/c/CURLOPT_HTTPHEADER.html",
       "accessed_at": "2026-12-09"
+    },
+    {
+      "title": "RFC 9110 section 8.8.3, ETag",
+      "url": "https://www.rfc-editor.org/rfc/rfc9110.html#section-8.8.3",
+      "accessed_at": "2026-12-09"
     }
   ],
   "follow_up_reviews": [
@@ -182,6 +202,30 @@
         "zx-package.json"
       ],
       "scope": "Reviewed exact package dependencies ziran/bytes against the Ziran cohort. The shared bytes C implementation retains lowercase hex output and unpadded base64url with canonical trailing-bit checks. All previously reviewed provider source hashes matched."
+    },
+    {
+      "reviewed_at": "2026-12-09",
+      "reviewer": "Codex-assisted internal review",
+      "source_commit": "2219d9910ba491ac4df5b668bcdd7a66ff819d25",
+      "files": [
+        "Http.java",
+        "curl.c",
+        "protocol.c",
+        "protocol.h",
+        "text.ts",
+        "web.ts",
+        "zx-package.json"
+      ],
+      "scope": "Compared the package dependency targets ziran/text@b1f8fbe, ziran/bytes@71aa8c1, ziran/host@e3b4f6b with Tao SDK 39b6b8b. Reviewed the Host additions that resolve explicit native service names through the embedding. Traced optional ETags from receipt to the completed text result in curl, Java and browser providers. Native code validates bounded visible ASCII and omits rejected values. The browser passes through the header exposed by Fetch. Reviewed the resulting provider differences and tracked them as HTTP-8."
+    },
+    {
+      "reviewed_at": "2026-12-09",
+      "reviewer": "Codex-assisted internal review",
+      "source_commit": "2219d9910ba491ac4df5b668bcdd7a66ff819d25",
+      "files": [
+        "zx-package.json"
+      ],
+      "scope": "Checked the peer versions ziran/bytes@346b36e1d0ea, ziran/host@3e9b517b8be8, ziran/text@699ee8292af7 against the corrected SDK declarations at adf393fc3769. Existing provider source hashes remain covered by their preceding reviews."
     }
   ]
 }
