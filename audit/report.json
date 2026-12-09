@@ -3,10 +3,10 @@
   "module": "http",
   "audit_kind": "source-review",
   "reviewer": "Codex-assisted internal review",
-  "reviewed_at": "2026-12-08",
-  "source_commit": "0e32760818c103be2bc985b95fbb8927b14f2e96",
+  "reviewed_at": "2026-12-09",
+  "source_commit": "56f20cc68e6b440bcfcdeca67a46f957b7781d50",
   "source_files": {
-    "Http.java": "15a1a884694cdbd369bb4cec5fc1443e4e19044ef3528b866c6e61ce71d4082f",
+    "Http.java": "98ecd3689087447bb4e16635d46e9aca8a2437d79a68b01192acd71767616bd6",
     "android.c": "91e3a57c1cc39644f9db7c9fbafc2e238ad174c2317b9be28667dc2510d75291",
     "curl.c": "8a6e39dd3a700f73b30a67563e23407da170eb4713d1d3b4d260ae9d2d42012e",
     "protocol.c": "f85d821b4df9730bf87758edfea3a4052d452be2a2cc732203f045b7011e0078",

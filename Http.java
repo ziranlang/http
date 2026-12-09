@@ -48,7 +48,7 @@ public final class Http {
     private final ScheduledThreadPoolExecutor timers =
         new ScheduledThreadPoolExecutor(1, THREADS);
     private int next;
-    public Http(android.app.Activity activity) {
+    public Http(android.content.Context application) {
         workers.allowCoreThreadTimeOut(true);
         timers.setRemoveOnCancelPolicy(true);
     }

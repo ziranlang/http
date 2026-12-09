@@ -90,3 +90,7 @@ listed under HTTP-7.
   e6 play over a temporary ADB reverse. It exercised the same provider
   behaviors using DEX. JNI was reviewed as part of this module's source. The
   device probe called Java directly.
+
+The Android lifecycle follow-up reviewed the `Http.java` constructor change
+against `56f20cc`. The provider accepts the application context for windowless
+Android runtimes. It does not retain the context or use it for connections.
