@@ -14,7 +14,7 @@
     "service.json": "d275002fa60a168f6a5c2985a825a696fef80efa866535c54da4d3aaf0568bcd",
     "text.ts": "ea8c717fb97cc88c72cb15dade8d6129e91f1c890441814d9002178ab97cb408",
     "web.ts": "6e9a6d5cc9f83863d9b18dc4eafad4447db1ac759ffd6f91af37ca7ff84a2b29",
-    "zx-package.json": "144a07e1bfe45d8a3dd92b71f1d5987efa3ba0f591848984b9720f35dbc69773"
+    "zx-package.json": "a8a54ea9a3b7e516df4b9e9009979155424548e125a325821627c70d2df47d1b"
   },
   "status": "reviewed-with-findings",
   "findings": [
@@ -164,6 +164,15 @@
         "curl.c"
       ],
       "scope": "Reviewed the added static User-Agent, the validated explicit header path and libcurl's header precedence. The enclosing request setup restricts the transport schemes, disables redirects and netrc and uses the existing bounded response path."
+    },
+    {
+      "reviewed_at": "2026-12-09",
+      "reviewer": "Codex-assisted internal review",
+      "source_commit": "72d41e94e756dc08ecbf02be29a47fc9fe44f065",
+      "files": [
+        "zx-package.json"
+      ],
+      "scope": "Traced the changed pins (ziran/host) through the current package cohort. The Android host now resolves app Java classes through the application class loader on native-created threads. Peer manifest and review updates preserve the already reviewed provider source hashes."
     }
   ]
 }

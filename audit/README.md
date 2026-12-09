@@ -99,3 +99,8 @@ The native HTTP follow-up reviewed `2cb44f7`, which adds the fixed public
 `waozi-http/1.0` User-Agent. An explicit User-Agent in the validated caller
 headers takes precedence. The source permits HTTP and HTTPS, disables
 redirect following and netrc credentials, and bounds response payloads.
+
+The Android host dependency follow-up reviewed `72d41e9`.
+The shared host resolves app Java classes through the application class
+loader on native-created threads. The provider source files matched
+their review hashes and the manifest pins match the current cohort.
