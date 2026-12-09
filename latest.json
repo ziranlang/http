@@ -7,9 +7,9 @@
   },
   "bundle": {
     "file": "bundle.tar",
-    "sha256": "33493daf5d02224472bf0a3fd7f3052e83a665e60e104b3808a5f803ca7069e6"
+    "sha256": "19f44eb5a3bc902c98470f702aed33fd0299dbf82bc3639192efc9cccd921e7d"
   },
-  "commit": "5b3fb3094d043fb91b1419126d0d2a4661c1d71a",
+  "commit": "2cb44f75369e69451c15ba09707db23b5aa79fae",
   "dependencies": {
     "ziran/bytes": {
       "commit": "25e97214560bb32cd4a2d17e29b17e7a6a524a97",
@@ -131,7 +131,7 @@
     "files": {
       "Http.java": "98ecd3689087447bb4e16635d46e9aca8a2437d79a68b01192acd71767616bd6",
       "android.c": "91e3a57c1cc39644f9db7c9fbafc2e238ad174c2317b9be28667dc2510d75291",
-      "curl.c": "8a6e39dd3a700f73b30a67563e23407da170eb4713d1d3b4d260ae9d2d42012e",
+      "curl.c": "8d97fef95a5b994a6457e27e761135aabbdfeabb7278dc5e9777b97927c6e4b2",
       "protocol.c": "f85d821b4df9730bf87758edfea3a4052d452be2a2cc732203f045b7011e0078",
       "protocol.h": "3ebe139cf28547b062ad23d8dbc105441d296433cf4f94a863aa71c2ba11de98",
       "service.json": "d275002fa60a168f6a5c2985a825a696fef80efa866535c54da4d3aaf0568bcd",
@@ -141,8 +141,8 @@
   },
   "name": "ziran/http",
   "toolchain": {
-    "commit": "228c0359e4b04470554fd22543ed10c06c416f51",
-    "compiler_sha256": "92c603e3f1365203606878d9afd2947346f487a46ee66cd834b4427530241799",
+    "commit": "1a059284ec251edfa8d3bcfc162030fd0c67c3d0",
+    "compiler_sha256": "4f0f125970f2e1a364e2ab611c3a9ca18dc7bed4359a3b8c8d39aa0eb25c7edb",
     "repository": "ziran/tao",
     "ziran_sha256": "840363c61122ea2f83415205eb6d8d645bb4adc4c9b4e738528b6a0136156308"
   }
