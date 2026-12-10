@@ -25,7 +25,7 @@ import org.json.JSONObject;
 /** HTTP host. Requests enter through the C protocol validator. */
 public final class Http {
     private static final int PART_BYTES = 32768;
-    private static final int MAX_BYTES_RESERVED = 33554464;
+    private static final int MAX_BYTES_RESERVED = 67108896;
     private static final String HEX = "0123456789abcdef";
     private static final ThreadFactory THREADS = task -> {
         Thread thread = new Thread(task, "ziran-http");

@@ -60,7 +60,7 @@ response returns one empty final chunk. The final read or `cancel(id)` releases
 the body and request ID. Reading before polling the ready response returns
 `not_ready`.
 
-The per-response binary limit is 16 MiB plus 16 bytes. The shared eight-request
+The per-response binary limit is 32 MiB plus 16 bytes. The shared eight-request
 limit still applies, and binary requests reserve at most twice the per-response
 limit in total until they are consumed or cancelled. Callers should check the
 HTTP status and authenticate content before using it. The same URL, TLS, header

@@ -1,6 +1,6 @@
 // Browser host provider. This file uses browser APIs, outside the checked guest.
 const partBytes = 32768;
-const maxBytesReserved = 33554464;
+const maxBytesReserved = 67108896;
 const hex = "0123456789abcdef";
 
 interface Transfer {
@@ -36,7 +36,7 @@ export function prepare() {
       q.timeout > 120000 ||
       !Number.isInteger(q.maxBytes) ||
       q.maxBytes < 1 ||
-      q.maxBytes > (binary ? 16777232 : 5242880) ||
+      q.maxBytes > (binary ? 33554448 : 5242880) ||
       !Array.isArray(q.headers) ||
       q.headers.length > 32
     ) {
