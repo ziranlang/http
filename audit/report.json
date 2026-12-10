@@ -6,7 +6,7 @@
   "reviewed_at": "2026-12-09",
   "source_commit": "28b6f6b3adb3007ad9dcf5589fc8405b4ae31d4d",
   "source_files": {
-    "Http.java": "8fd4d65ed89d21a9f6267e866c81316a33f0cccbe9dc6ff4b463122fe54930ab",
+    "Http.java": "6cbebfdcfe8a0a657072ce0f5996f23ed318c072874432deca2c7a64ca387b9f",
     "android.c": "91e3a57c1cc39644f9db7c9fbafc2e238ad174c2317b9be28667dc2510d75291",
     "client.c": "306142d5f95dd76ff2b10ea9b0e6c434ce5b5dea34f718ea68eba3a5b9a776c4",
     "curl.c": "97054cee65a94653378d37526ab7154195581e8065ae17676e52c3e08fc9f708",
@@ -265,6 +265,15 @@
         "zx-package.json"
       ],
       "scope": "Compared dependency changes with the prior review and checked each new exact commit against its canonical module checkout. All other manifest fields and reviewed source fingerprints matched."
+    },
+    {
+      "reviewed_at": "2026-12-10",
+      "reviewer": "Claude-assisted internal review",
+      "source_commit": "15f6f8193a8c062477e857f7a909bd81f8508442",
+      "files": [
+        "Http.java"
+      ],
+      "scope": "Compared Http.java with the preceding reviewed version. The only change is wording in one comment; no code, declaration or behavior changed. All other reviewed source fingerprints matched."
     }
   ]
 }
