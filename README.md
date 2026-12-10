@@ -1,6 +1,6 @@
 # HTTP
 
-Import `start`, `poll` and `cancel` from `modules/http/text`. This optional module
+Import `start`, `poll` and `cancel` from `modules/http/text`. This module
 transfers UTF-8 request and response bodies without blocking the application on
 network IO. It has no UI or account dependency.
 
@@ -40,7 +40,7 @@ certificate verification.
 Native builds link libcurl only when the image binds this service. Install its
 development package with pkg-config metadata and asynchronous DNS support. The
 multi interface advances transfers on `poll`, so the application must keep
-polling while requests are active. Android uses an optional Java provider with
+polling while requests are active. Android uses a Java provider with
 bounded workers; its class and INTERNET permission enter the APK only when the
 service is present. Browsers use fetch and AbortController with credentials and
 caching disabled. Browser CORS rules still apply, and inaccessible redirects

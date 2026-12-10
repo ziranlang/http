@@ -22,7 +22,7 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** Optional HTTP host. Requests enter through the C protocol validator. */
+/** HTTP host. Requests enter through the C protocol validator. */
 public final class Http {
     private static final int PART_BYTES = 32768;
     private static final int MAX_BYTES_RESERVED = 33554464;
