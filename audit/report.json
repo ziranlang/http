@@ -12,9 +12,9 @@
     "protocol.c": "9b63e6e57222c47ee80fc9c465811caab7c606b6554c643d59006be9d4b935a2",
     "protocol.h": "bed379540e06ddc446b1b75181e7c518570d36248fa4cc9e6af377be91499bf1",
     "service.json": "d275002fa60a168f6a5c2985a825a696fef80efa866535c54da4d3aaf0568bcd",
-    "text.ts": "f3a8be3fd36801291f3a73d95474365a2f0e9fb254865cc66aebfbbc180b7c38",
+    "text.ts": "4a69fb35961cf497d6c7feaec15226f5f8d1d4b3567ed651ec6a4543f1087f85",
     "web.ts": "72e3842663402fc00c571df3519019a502b4ecf196904509cd83121117bf0fb9",
-    "zx-package.json": "349b12121fef83f8fd87eebbf553e85672c505f81eae896c020a982cc7e53f57"
+    "zx-package.json": "a0d52fb794ef16f89323a109394d0a9aeeb55ef30b42efc83e3996bd535e09c3"
   },
   "status": "reviewed-with-findings",
   "findings": [
@@ -226,6 +226,24 @@
         "zx-package.json"
       ],
       "scope": "Checked the peer versions ziran/bytes@346b36e1d0ea, ziran/host@3e9b517b8be8, ziran/text@699ee8292af7 against the corrected SDK declarations at adf393fc3769. Existing provider source hashes remain covered by their preceding reviews."
+    },
+    {
+      "reviewed_at": "2026-12-09",
+      "reviewer": "Codex-assisted internal review",
+      "source_commit": "ff81e3eeca44153ccf161e2418c8ea53bc73e6a3",
+      "files": [
+        "text.ts"
+      ],
+      "scope": "Compared text.ts with its prior reviewed fingerprint. The only source change is the import of fixed host or UI bindings from the canonical core. The called binding, arguments, and provider implementations are identical."
+    },
+    {
+      "reviewed_at": "2026-12-09",
+      "reviewer": "Codex-assisted internal review",
+      "source_commit": "ff81e3eeca44153ccf161e2418c8ea53bc73e6a3",
+      "files": [
+        "zx-package.json"
+      ],
+      "scope": "Aligned exact package peer versions to the integrated SDK graph. ziran/bytes@a072fd0c1bc0, ziran/text@b5d2735c74c6."
     }
   ]
 }
