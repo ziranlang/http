@@ -138,3 +138,6 @@ Chromium loopback check covered text, ETag, complete binary chunk reads,
 size rejection and cancel. The Android APK includes the C client and Android
 provider for both supported ABIs. Existing provider differences and peak
 memory findings remain open.
+
+The manifest follow-up at `53878357ba9f` verified the description edit.
+All other manifest fields and reviewed source fingerprints matched.

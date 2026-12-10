@@ -17,7 +17,7 @@
     "service.json": "d275002fa60a168f6a5c2985a825a696fef80efa866535c54da4d3aaf0568bcd",
     "text.ts": "0fdbb1a61ade1d063eea3ad6e48af3db84b6a19e22c6045f55c494f819f5c761",
     "web.ts": "72e3842663402fc00c571df3519019a502b4ecf196904509cd83121117bf0fb9",
-    "zx-package.json": "b90cbb106a6c6050e58e644e77dfaf92be901eeb9f6072d5f8d8036df7e16232"
+    "zx-package.json": "57a54561d3a5481c0dff6af2665c58c5516a8094232798c39dd0167bb1be35ec"
   },
   "status": "reviewed-with-findings",
   "findings": [
@@ -247,6 +247,15 @@
         "zx-package.json"
       ],
       "scope": "Aligned exact package peer versions to the integrated SDK graph. ziran/bytes@a072fd0c1bc0, ziran/text@b5d2735c74c6."
+    },
+    {
+      "reviewed_at": "2026-12-10",
+      "reviewer": "Codex-assisted internal review",
+      "source_commit": "53878357ba9faf1d8d3fe871796de9b2a4cfaba7",
+      "files": [
+        "zx-package.json"
+      ],
+      "scope": "Compared the manifest with the preceding review. The description is the only changed field. All other reviewed source fingerprints matched."
     }
   ]
 }
