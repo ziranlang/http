@@ -4,17 +4,20 @@
   "audit_kind": "source-review",
   "reviewer": "Codex-assisted internal review",
   "reviewed_at": "2026-12-09",
-  "source_commit": "56f20cc68e6b440bcfcdeca67a46f957b7781d50",
+  "source_commit": "28b6f6b3adb3007ad9dcf5589fc8405b4ae31d4d",
   "source_files": {
     "Http.java": "8fd4d65ed89d21a9f6267e866c81316a33f0cccbe9dc6ff4b463122fe54930ab",
     "android.c": "91e3a57c1cc39644f9db7c9fbafc2e238ad174c2317b9be28667dc2510d75291",
+    "client.c": "306142d5f95dd76ff2b10ea9b0e6c434ce5b5dea34f718ea68eba3a5b9a776c4",
     "curl.c": "97054cee65a94653378d37526ab7154195581e8065ae17676e52c3e08fc9f708",
-    "protocol.c": "9b63e6e57222c47ee80fc9c465811caab7c606b6554c643d59006be9d4b935a2",
+    "native.json": "180f332ae0200f35a628ba5e7cd50f8c190be644ad73ac3c8d088d1c66350b84",
+    "protocol.c": "2f7a3effc2ce7195a546195191ca78a3e2e80f85fff03327253450924489e78a",
     "protocol.h": "bed379540e06ddc446b1b75181e7c518570d36248fa4cc9e6af377be91499bf1",
+    "request.h": "de2e20a56bb38dc970b19756a222a247b967add1ef98b4690f03422fa7bbfaf5",
     "service.json": "d275002fa60a168f6a5c2985a825a696fef80efa866535c54da4d3aaf0568bcd",
-    "text.ts": "4a69fb35961cf497d6c7feaec15226f5f8d1d4b3567ed651ec6a4543f1087f85",
+    "text.ts": "0fdbb1a61ade1d063eea3ad6e48af3db84b6a19e22c6045f55c494f819f5c761",
     "web.ts": "72e3842663402fc00c571df3519019a502b4ecf196904509cd83121117bf0fb9",
-    "zx-package.json": "a0d52fb794ef16f89323a109394d0a9aeeb55ef30b42efc83e3996bd535e09c3"
+    "zx-package.json": "b90cbb106a6c6050e58e644e77dfaf92be901eeb9f6072d5f8d8036df7e16232"
   },
   "status": "reviewed-with-findings",
   "findings": [
@@ -99,7 +102,7 @@
         "protocol.c",
         "Http.java",
         "web.ts",
-        "text.ts"
+        "client.c"
       ],
       "evidence": "The binary providers reserve maxBytes before starting and share an eight-transfer slot limit with text requests. The combined binary reservation limit is 33,554,464 bytes. Http.java copies the ByteArrayOutputStream into a byte array and web.ts concatenates received chunks, briefly retaining both representations. readBytes adds bounded hex and guest decoding allocations. A completed transfer retains its reservation until the final 32 KiB read, cancellation, or disposal. Functional fixtures exercised limit rejection, cancellation and slot reuse. Peak memory for two maximum-size responses was not measured.",
       "recommendation": "Drain or cancel completed transfers promptly. Measure peak heap on the minimum-memory supported device before increasing limits or concurrent binary workload."
@@ -113,7 +116,7 @@
         "Http.java",
         "curl.c",
         "protocol.c",
-        "text.ts",
+        "client.c",
         "web.ts"
       ],
       "evidence": "Curl and Java omit ETags that exceed 256 characters or contain bytes outside visible ASCII. These checks cover transport bounds. They accept some values outside the entity-tag grammar and omit legal values containing obs-text. Browser Fetch returns the exposed response header without the native bound. Cross-origin sources must expose ETag before Fetch makes it available.",

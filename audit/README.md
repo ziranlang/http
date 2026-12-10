@@ -126,3 +126,15 @@ Source follow-up at `ff81e3e`. Compared text.ts with its prior reviewed
 fingerprint. The only source change is the import of fixed host or UI
 bindings from the canonical core. The called binding, arguments, and
 provider implementations are identical.
+
+The typed native follow-up compared the C client and shared request header
+with `28b6f6b`. The provider validates the same scheme, authority, method,
+owned headers, size and timeout limits. The guest preserves the original
+request field order, status and ETag mapping, and bounds hex decoding to one
+32 KiB response chunk. Poll and cancel still go through the same provider
+with the original transfer ID. Rechecked the exact wire and result bytes
+against the previous TypeScript in 58 cases. A local libcurl and private
+Chromium loopback check covered text, ETag, complete binary chunk reads,
+size rejection and cancel. The Android APK includes the C client and Android
+provider for both supported ABIs. Existing provider differences and peak
+memory findings remain open.
