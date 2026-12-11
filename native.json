@@ -1,5 +1,4 @@
 {
   "register": "zx_http_register",
-  "sources": ["client.c"],
-  "dependencies": ["bytes"]
+  "sources": ["client.c"]
 }

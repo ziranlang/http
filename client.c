@@ -1,5 +1,5 @@
 #include "request.h"
-#include "ziran_bytes.h"
+#include "../bytes/ziran_bytes.h"
 #include "zx/json.h"
 
 #define COUNT(values) (sizeof(values) / sizeof((values)[0]))
