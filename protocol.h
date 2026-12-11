@@ -1,5 +1,6 @@
 #ifndef ZIRAN_HTTP_PROTOCOL_H
 #define ZIRAN_HTTP_PROTOCOL_H
+#include "validation.h"
 #include "zx/runtime.h"
 
 enum {
@@ -9,9 +10,7 @@ enum {
   HTTP_CANCEL,
   HTTP_READ_BYTES,
   HTTP_CAPACITY = 8,
-  HTTP_BYTES_LIMIT = 33554448,
-  HTTP_BYTES_RESERVED = 67108896,
-  HTTP_BYTES_PART = 32768
+  HTTP_BYTES_RESERVED = 2 * HTTP_BYTES_LIMIT
 };
 
 typedef struct {
@@ -19,7 +18,7 @@ typedef struct {
   char *url, *method, *body;
   size_t body_length, max_bytes;
   long timeout;
-  char *names[32], *values[32];
+  char *names[HTTP_HEADER_LIMIT], *values[HTTP_HEADER_LIMIT];
   size_t header_count;
 } ZxHttpRequest;
 

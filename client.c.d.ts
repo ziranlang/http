@@ -1,0 +1,16 @@
+type DecodeHex = (text: string) => number[] | undefined;
+
+export function http_start(
+  request: unknown,
+  byteLength: (text: string) => number
+): unknown;
+
+export function http_poll(id: number): unknown;
+
+export function http_cancel(id: number): unknown;
+
+export function http_start_bytes(request: unknown, decodeHex: DecodeHex): unknown;
+
+export function http_poll_bytes(id: number, decodeHex: DecodeHex): unknown;
+
+export function http_read_bytes(id: number, decodeHex: DecodeHex): unknown;

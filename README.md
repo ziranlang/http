@@ -66,6 +66,8 @@ limit in total until they are consumed or cancelled. Callers should check the
 HTTP status and authenticate content before using it. The same URL, TLS, header
 and redirect rules apply to both response modes.
 
-The same wrapper can be compiled to `http.zx` with its structural `.zx.d.ts`
-interface and imported without its TypeScript implementation. Service bindings
-remain in the image and are preserved during linking.
+The `text.zx` package entry contains the C99 client, including request
+validation, ticket handling and reply decoding. Its `.zx.d.ts` file describes
+the public API. The image binds the `http` service for network operations.
+`validation.h` shares the URL, method and header rules with the service
+providers, which also check requests received directly from other callers.

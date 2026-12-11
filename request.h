@@ -33,7 +33,7 @@ static inline void http_request_free(ZxHttpRequest *q) {
   free(q->url);
   free(q->method);
   free(q->body);
-  for (size_t i = 0; i < 32; i++) {
+  for (size_t i = 0; i < HTTP_HEADER_LIMIT; i++) {
     free(q->names[i]);
     free(q->values[i]);
   }
@@ -42,45 +42,21 @@ static inline void http_request_free(ZxHttpRequest *q) {
 
 static inline int http_start_fields_with_url(ZxRuntime *r, ZxValue v, ZxHttpRequest *q,
                                              int (*browser_url)(const char *)) {
-  q->url = http_text(r, http_field(r, v, "url"), 8192);
-  q->method = http_text(r, http_field(r, v, "method"), 7);
+  q->url = http_text(r, http_field(r, v, "url"), HTTP_URL_LIMIT);
+  q->method = http_text(r, http_field(r, v, "method"), HTTP_METHOD_LIMIT);
   ZxValue body = http_field(r, v, "body"), timeout = http_field(r, v, "timeout"),
           max = http_field(r, v, "maxBytes"), headers = http_field(r, v, "headers");
-  long maximum = q->op == HTTP_START_BYTES ? HTTP_BYTES_LIMIT : 5242880;
-  if (!q->url || !q->method || body.type != ZX_STRING || body.heap->length > 1048576 ||
-      !http_integer(timeout, 1, 120000) || !http_integer(max, 1, maximum) ||
-      headers.type != ZX_ARRAY || headers.heap->length > 32) {
-    return 0;
-  }
-  if (q->op == HTTP_START_BYTES && strcmp(q->method, "GET")) {
-    return 0;
-  }
-  size_t offset = !strncmp(q->url, "https://", 8)  ? 8
-                  : !strncmp(q->url, "http://", 7) ? 7
-                                                   : 0;
-  if (!offset || (!browser_url && (!q->url[offset] || q->url[offset] == '/' ||
-                                   q->url[offset] == '?'))) {
-    return 0;
-  }
-  int authority = 1;
-  for (size_t i = offset; q->url[i]; i++) {
-    unsigned c = (unsigned char)q->url[i];
-    if (c == '/' || c == '?') {
-      authority = 0;
-    }
-    if (c < 33 || c > 126 || c == '#' || c == '\\' ||
-        (!browser_url && authority && c == '@')) {
-      return 0;
-    }
-  }
-  if (strcmp(q->method, "GET") && strcmp(q->method, "POST") &&
-      strcmp(q->method, "PUT") && strcmp(q->method, "DELETE") &&
-      strcmp(q->method, "HEAD") && strcmp(q->method, "OPTIONS")) {
+  int binary = q->op == HTTP_START_BYTES;
+  if (!q->url || !q->method || body.type != ZX_STRING ||
+      body.heap->length > HTTP_BODY_LIMIT ||
+      !http_integer(timeout, 1, HTTP_TIMEOUT_LIMIT) ||
+      !http_integer(max, 1, binary ? HTTP_BYTES_LIMIT : HTTP_TEXT_LIMIT) ||
+      headers.type != ZX_ARRAY || headers.heap->length > HTTP_HEADER_LIMIT ||
+      !http_valid_url(q->url, browser_url != NULL)) {
     return 0;
   }
   q->body = zx_to_utf8_bytes(r, body, &q->body_length);
-  if (q->body_length > 1048576 ||
-      ((!strcmp(q->method, "GET") || !strcmp(q->method, "HEAD")) && q->body_length)) {
+  if (!http_valid_method(q->method, binary, q->body_length)) {
     return 0;
   }
   q->timeout = (long)timeout.number;
@@ -88,41 +64,13 @@ static inline int http_start_fields_with_url(ZxRuntime *r, ZxValue v, ZxHttpRequ
   q->header_count = headers.heap->length;
   for (size_t i = 0; i < q->header_count; i++) {
     ZxValue h = headers.heap->items[i];
-    char *name = q->names[i] = http_text(r, http_field(r, h, "name"), 128);
-    char *value = q->values[i] = http_text(r, http_field(r, h, "value"), 8192);
-    if (!name || !*name || !value) {
+    q->names[i] = http_text(r, http_field(r, h, "name"), HTTP_NAME_LIMIT);
+    q->values[i] = http_text(r, http_field(r, h, "value"), HTTP_VALUE_LIMIT);
+    if (!http_valid_header(q->names[i], q->values[i])) {
       return 0;
-    }
-    char lower[129];
-    size_t j = 0;
-    for (; name[j]; j++) {
-      unsigned c = (unsigned char)name[j];
-      if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') ||
-            (c >= 'A' && c <= 'Z') || strchr("!#$%&'*+-.^_`|~", c))) {
-        return 0;
-      }
-      lower[j] = c >= 'A' && c <= 'Z' ? (char)(c + 32) : (char)c;
-    }
-    lower[j] = 0;
-    if (!strcmp(lower, "host") || !strcmp(lower, "content-length") ||
-        !strcmp(lower, "connection") || !strcmp(lower, "transfer-encoding") ||
-        !strcmp(lower, "accept-encoding") || !strcmp(lower, "cookie") ||
-        !strcmp(lower, "origin") || !strcmp(lower, "referer") ||
-        !strcmp(lower, "user-agent") || !strncmp(lower, "sec-", 4) ||
-        !strncmp(lower, "proxy-", 6)) {
-      return 0;
-    }
-    for (j = 0; value[j]; j++) {
-      unsigned c = (unsigned char)value[j];
-      if (c != 9 && (c < 32 || c > 126)) {
-        return 0;
-      }
     }
   }
   return !browser_url || browser_url(q->url);
 }
 
-static inline int http_start_fields(ZxRuntime *r, ZxValue v, ZxHttpRequest *q) {
-  return http_start_fields_with_url(r, v, q, NULL);
-}
 #endif

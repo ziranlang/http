@@ -1,4 +1,13 @@
-import { native, service } from "ziran";
+import { decodeHex } from "../bytes/hex";
+import { byteLength } from "../text/utf8";
+import {
+  http_start,
+  http_poll,
+  http_cancel,
+  http_start_bytes,
+  http_poll_bytes,
+  http_read_bytes
+} from "./client.c";
 
 export interface Header {
   name: string;
@@ -29,47 +38,26 @@ export type BinaryResult =
   | { state: "bytes"; status: number; length: number }
   | { state: "chunk"; bytes: number[]; last: boolean };
 
-type Transport = (request: string) => string | undefined;
-const transport = service("http");
-const startText = native("http.start") as (
-  request: Request,
-  broker: Transport
-) => Result;
-const textTicket = native("http.textTicket") as (
-  id: number,
-  cancel: boolean,
-  broker: Transport
-) => Result;
-const startBinary = native("http.startBytes") as (
-  request: BinaryRequest,
-  broker: Transport
-) => BinaryResult;
-const binaryTicket = native("http.binaryTicket") as (
-  id: number,
-  read: boolean,
-  broker: Transport
-) => BinaryResult;
-
 export function start(request: Request): Result {
-  return startText(request, transport);
+  return http_start(request, byteLength) as Result;
 }
 
 export function poll(id: number): Result {
-  return textTicket(id, false, transport);
+  return http_poll(id) as Result;
 }
 
 export function cancel(id: number): Result {
-  return textTicket(id, true, transport);
+  return http_cancel(id) as Result;
 }
 
 export function startBytes(request: BinaryRequest): BinaryResult {
-  return startBinary(request, transport);
+  return http_start_bytes(request, decodeHex) as BinaryResult;
 }
 
 export function pollBytes(id: number): BinaryResult {
-  return binaryTicket(id, false, transport);
+  return http_poll_bytes(id, decodeHex) as BinaryResult;
 }
 
 export function readBytes(id: number): BinaryResult {
-  return binaryTicket(id, true, transport);
+  return http_read_bytes(id, decodeHex) as BinaryResult;
 }

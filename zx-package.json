@@ -10,18 +10,16 @@
   },
   "dependencies": {
     "ziran/bytes": "6acc17b6d6a95a54e33507a9752e2dcbc34ff4e1",
-    "ziran/host": "769588508ceb7348a469175133ec5fc1bda74b0a"
+    "ziran/host": "e57f8eab328a2a61b244deef35ed7f96610405d7",
+    "ziran/text": "726cfd92f015fd47efad7687785cb2ea6ff74f71"
   },
   "hosts": {
-    "native": "native.json",
     "service": "service.json",
+    "link_service": true,
     "include": [
-      "Http.java",
-      "android.c",
-      "curl.c",
-      "protocol.c",
       "protocol.h",
-      "request.h"
+      "request.h",
+      "validation.h"
     ]
   },
   "assets": [

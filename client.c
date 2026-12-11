@@ -1,167 +1,218 @@
-#include "request.h"
-#include "../bytes/ziran_bytes.h"
-#include "zx/json.h"
+/* Request construction and reply handling run in ZX. Only the wire request
+   crosses the host boundary, through the registered HTTP service. */
+#include "validation.h"
 
-#define COUNT(values) (sizeof(values) / sizeof((values)[0]))
+#include <math.h>
+#include <ziran_value.h>
 
-static ZxValue record(ZxRuntime *r, const char *const *names, const ZxValue *values,
-                      size_t count) {
-  ZxValue result = zx_object(r, NULL, NULL, 0);
-  for (size_t i = 0; i < count; i++) {
-    zx_set(r, result, zx_utf8(r, names[i]), values[i]);
+static zx_value field(zx_value object, const char *name) {
+  if (zxv_equal(object, zxv_null()) || zxv_is_array(object) ||
+      !zxv_equal(zxv_typeof(object), zxv_string("object"))) {
+    return zxv_undefined();
   }
-  return result;
+  return zxv_get(object, zxv_string(name));
 }
 
-static int is_state(ZxRuntime *r, ZxValue state, const char *name) {
-  return state.type == ZX_STRING && zx_truth(zx_binary(r, 6, state, zx_utf8(r, name)));
+static void set(zx_value object, const char *name, zx_value value) {
+  zxv_set(object, zxv_string(name), value);
 }
 
-static ZxValue error_result(ZxRuntime *r, ZxValue error) {
-  const char *names[] = {"state", "error"};
-  const ZxValue values[] = {zx_utf8(r, "error"), error};
-  return record(r, names, values, COUNT(names));
+static int integer(zx_value value, int min, int max) {
+  if (!zxv_is_number(value)) {
+    return 0;
+  }
+  double n = zxv_as_number(value);
+  return n >= min && n <= max && floor(n) == n;
 }
 
-static ZxValue read_chunk(ZxRuntime *r, ZxValue state, ZxValue body, ZxValue last) {
-  if (body.type != ZX_STRING || last.type != ZX_BOOLEAN) {
-    return zx_void();
-  }
-  size_t length = body.heap->length;
-  if (length % 2 || length > HTTP_BYTES_PART * 2 ||
-      (!last.number && length != HTTP_BYTES_PART * 2)) {
-    return zx_void();
-  }
-  unsigned char data[HTTP_BYTES_PART];
-  if (!zx_hex_decode(body.heap->text, data, length / 2)) {
-    return zx_void();
-  }
-  ZxValue bytes = zx_array(r, NULL, 0);
-  for (size_t i = 0; i < length / 2; i++) {
-    zx_set(r, bytes, zx_number(i), zx_number(data[i]));
-  }
-  const char *names[] = {"state", "bytes", "last"};
-  const ZxValue values[] = {state, bytes, last};
-  return record(r, names, values, COUNT(names));
+static zx_value result(zx_value state) {
+  zx_value object = zxv_object();
+  set(object, "state", state);
+  return object;
 }
 
-static ZxValue invoke(ZxRuntime *r, ZxValue transport, ZxValue request, int binary) {
-  ZxValue wire = zx_json_stringify(r, request);
-  ZxValue response = zx_call(r, transport, &wire, 1);
-  if (response.type == ZX_VOID) {
-    return error_result(r, zx_utf8(r, "unavailable"));
+static zx_value failure(zx_value error) {
+  zx_value object = result(zxv_string("error"));
+  set(object, "error", error);
+  return object;
+}
+
+static zx_value chunk(zx_value body, zx_value last, zx_value decode_hex) {
+  if (!zxv_is_string(body) ||
+      !(zxv_equal(last, zxv_boolean(0)) || zxv_equal(last, zxv_boolean(1)))) {
+    return failure(zxv_string("protocol"));
   }
-  ZxValue reply = zx_json_parse(r, response, 1);
-  ZxValue value = http_field(r, reply, "value");
-  ZxValue state = value.type == ZX_OBJECT || value.type == ZX_ARRAY
-                      ? zx_get(r, value, zx_utf8(r, "state"))
-                      : zx_void();
-  if (is_state(r, state, "pending") || is_state(r, state, "cancelled")) {
-    return record(r, (const char *[]){"state"}, &state, 1);
+  double length = zxv_length(body);
+  if (length > HTTP_BYTES_PART * 2 ||
+      (!zxv_truth(last) && length != HTTP_BYTES_PART * 2)) {
+    return failure(zxv_string("protocol"));
   }
-  if (is_state(r, state, "started")) {
-    ZxValue id = http_field(r, value, "id");
-    if (http_integer(id, 1, 2147483647)) {
-      const char *names[] = {"state", "id"};
-      const ZxValue values[] = {state, id};
-      return record(r, names, values, COUNT(names));
+  zx_value bytes = zxv_call1(decode_hex, body);
+  if (!zxv_is_array(bytes)) {
+    return failure(zxv_string("protocol"));
+  }
+  zx_value object = result(zxv_string("chunk"));
+  set(object, "bytes", bytes);
+  set(object, "last", last);
+  return object;
+}
+
+/* A decoder is supplied only for the binary API. */
+static zx_value invoke(zx_value request, zx_value decode_hex) {
+  zx_value wire = zxv_json_stringify(request);
+  zx_value response = zxv_call1(zxv_service("http"), wire);
+  if (zxv_equal(response, zxv_undefined())) {
+    return failure(zxv_string("unavailable"));
+  }
+  if (!zxv_is_string(response)) {
+    return failure(zxv_string("protocol"));
+  }
+  zx_value reply = field(zxv_json_parse_safe(response), "value");
+  zx_value state = field(reply, "state");
+  if (zxv_equal(state, zxv_string("pending")) ||
+      zxv_equal(state, zxv_string("cancelled"))) {
+    return result(state);
+  }
+  if (zxv_equal(state, zxv_string("started"))) {
+    zx_value id = field(reply, "id");
+    if (integer(id, 1, 2147483647)) {
+      zx_value object = result(state);
+      set(object, "id", id);
+      return object;
     }
   }
-  if (is_state(r, state, "error")) {
-    ZxValue error = http_field(r, value, "error");
-    if (error.type == ZX_STRING) {
-      return error_result(r, error);
+  if (zxv_equal(state, zxv_string("error"))) {
+    zx_value error = field(reply, "error");
+    if (zxv_is_string(error)) {
+      return failure(error);
     }
   }
-  ZxValue status = http_field(r, value, "status");
-  ZxValue body = http_field(r, value, "body");
-  if (!binary && is_state(r, state, "done") && http_integer(status, 200, 599) &&
-      body.type == ZX_STRING) {
-    ZxValue etag = http_field(r, value, "etag");
-    const char *names[] = {"state", "status", "body", "etag"};
-    const ZxValue values[] = {state, status, body,
-                              etag.type == ZX_STRING ? etag : zx_utf8(r, "")};
-    return record(r, names, values, COUNT(names));
+  int binary = !zxv_equal(decode_hex, zxv_undefined());
+  zx_value status = field(reply, "status");
+  zx_value body = field(reply, "body");
+  if (!binary && zxv_equal(state, zxv_string("done")) && integer(status, 200, 599) &&
+      zxv_is_string(body)) {
+    zx_value etag = field(reply, "etag");
+    zx_value object = result(state);
+    set(object, "status", status);
+    set(object, "body", body);
+    set(object, "etag", zxv_is_string(etag) ? etag : zxv_string(""));
+    return object;
   }
-  if (binary && is_state(r, state, "bytes") && http_integer(status, 200, 599)) {
-    ZxValue length = http_field(r, value, "length");
-    if (http_integer(length, 0, HTTP_BYTES_LIMIT)) {
-      const char *names[] = {"state", "status", "length"};
-      const ZxValue values[] = {state, status, length};
-      return record(r, names, values, COUNT(names));
+  if (binary && zxv_equal(state, zxv_string("bytes")) && integer(status, 200, 599)) {
+    zx_value length = field(reply, "length");
+    if (integer(length, 0, HTTP_BYTES_LIMIT)) {
+      zx_value object = result(state);
+      set(object, "status", status);
+      set(object, "length", length);
+      return object;
     }
   }
-  if (binary && is_state(r, state, "chunk")) {
-    ZxValue chunk = read_chunk(r, state, body, http_field(r, value, "last"));
-    if (chunk.type != ZX_VOID) {
-      return chunk;
+  if (binary && zxv_equal(state, zxv_string("chunk"))) {
+    return chunk(body, field(reply, "last"), decode_hex);
+  }
+  return failure(zxv_string("protocol"));
+}
+
+/* URL, method and header fields must be ASCII without embedded NULs. */
+static int ascii(zx_value text, char *out, size_t limit) {
+  if (!zxv_is_string(text) || zxv_length(text) > limit) {
+    return 0;
+  }
+  size_t length = (size_t)zxv_length(text);
+  for (size_t i = 0; i < length; i++) {
+    unsigned unit = (unsigned)zxv_char_code(text, i);
+    if (!unit || unit > 127) {
+      return 0;
+    }
+    out[i] = (char)unit;
+  }
+  out[length] = 0;
+  return 1;
+}
+
+static int valid_headers(zx_value headers) {
+  if (!zxv_is_array(headers) || zxv_length(headers) > HTTP_HEADER_LIMIT) {
+    return 0;
+  }
+  char name[HTTP_NAME_LIMIT + 1], value[HTTP_VALUE_LIMIT + 1];
+  for (size_t i = 0; i < zxv_length(headers); i++) {
+    zx_value header = zxv_get(headers, zxv_number(i));
+    if (!ascii(field(header, "name"), name, HTTP_NAME_LIMIT) ||
+        !ascii(field(header, "value"), value, HTTP_VALUE_LIMIT) ||
+        !http_valid_header(name, value)) {
+      return 0;
     }
   }
-  return error_result(r, zx_utf8(r, "protocol"));
+  return 1;
 }
 
-static ZxValue start_transfer(ZxRuntime *r, const ZxValue *args, size_t count,
-                              int binary) {
-  if (count < 2) {
-    return error_result(r, zx_utf8(r, "request"));
+static zx_value start_transfer(zx_value input, zx_value byte_length,
+                               zx_value decode_hex) {
+  int binary = !zxv_equal(decode_hex, zxv_undefined());
+  zx_value url = field(input, "url");
+  zx_value method = binary ? zxv_string("GET") : field(input, "method");
+  zx_value headers = field(input, "headers");
+  zx_value body = binary ? zxv_string("") : field(input, "body");
+  zx_value timeout = field(input, "timeout");
+  zx_value max = field(input, "maxBytes");
+  char address[HTTP_URL_LIMIT + 1], verb[HTTP_METHOD_LIMIT + 1];
+  if (!integer(timeout, 1, HTTP_TIMEOUT_LIMIT) ||
+      !integer(max, 1, binary ? HTTP_BYTES_LIMIT : HTTP_TEXT_LIMIT) ||
+      !zxv_is_string(body) || zxv_length(body) > HTTP_BODY_LIMIT ||
+      !ascii(url, address, HTTP_URL_LIMIT) || !http_valid_url(address, 0) ||
+      !ascii(method, verb, HTTP_METHOD_LIMIT) ||
+      !http_valid_method(verb, binary, (size_t)zxv_length(body)) ||
+      !valid_headers(headers)) {
+    return failure(zxv_string("request"));
   }
-  const char *names[] = {"op",   "url",     "method",  "headers",
-                         "body", "timeout", "maxBytes"};
-  const ZxValue values[] = {zx_utf8(r, binary ? "startBytes" : "start"),
-                            http_field(r, args[0], "url"),
-                            binary ? zx_utf8(r, "GET")
-                                   : http_field(r, args[0], "method"),
-                            http_field(r, args[0], "headers"),
-                            binary ? zx_utf8(r, "") : http_field(r, args[0], "body"),
-                            http_field(r, args[0], "timeout"),
-                            http_field(r, args[0], "maxBytes")};
-  ZxValue request = record(r, names, values, COUNT(names));
-  ZxHttpRequest fields = {.op = binary ? HTTP_START_BYTES : HTTP_START};
-  int valid = http_start_fields(r, request, &fields);
-  http_request_free(&fields);
-  return valid ? invoke(r, args[1], request, binary)
-               : error_result(r, zx_utf8(r, "request"));
-}
-
-static ZxValue transfer_ticket(ZxRuntime *r, const ZxValue *args, size_t count,
-                               int binary) {
-  if (count < 3 || !http_integer(args[0], 1, 2147483647)) {
-    return error_result(r, zx_utf8(r, "request"));
+  /* A UTF-16 unit encodes to at most three bytes. Only larger strings
+     require an exact byte count before handing the request to the host. */
+  if (zxv_length(body) > HTTP_BODY_LIMIT / 3 &&
+      zxv_as_number(zxv_call1(byte_length, body)) > HTTP_BODY_LIMIT) {
+    return failure(zxv_string("request"));
   }
-  const char *names[] = {"op", "id"};
-  const char *op = !zx_truth(args[1]) ? "poll" : binary ? "readBytes" : "cancel";
-  const ZxValue values[] = {zx_utf8(r, op), args[0]};
-  return invoke(r, args[2], record(r, names, values, COUNT(names)), binary);
+  zx_value request = zxv_object();
+  set(request, "op", zxv_string(binary ? "startBytes" : "start"));
+  set(request, "url", url);
+  set(request, "method", method);
+  set(request, "headers", headers);
+  set(request, "body", body);
+  set(request, "timeout", timeout);
+  set(request, "maxBytes", max);
+  return invoke(request, decode_hex);
 }
 
-static ZxValue start_text(ZxRuntime *r, ZxValue self, const ZxValue *args,
-                          size_t count) {
-  (void)self;
-  return start_transfer(r, args, count, 0);
+static zx_value ticket(zx_value id, const char *op, zx_value decode_hex) {
+  if (!integer(id, 1, 2147483647)) {
+    return failure(zxv_string("request"));
+  }
+  zx_value request = zxv_object();
+  set(request, "op", zxv_string(op));
+  set(request, "id", id);
+  return invoke(request, decode_hex);
 }
 
-static ZxValue start_binary(ZxRuntime *r, ZxValue self, const ZxValue *args,
-                            size_t count) {
-  (void)self;
-  return start_transfer(r, args, count, 1);
+zx_value http_start(zx_value input, zx_value byte_length) {
+  return start_transfer(input, byte_length, zxv_undefined());
 }
 
-static ZxValue text_ticket(ZxRuntime *r, ZxValue self, const ZxValue *args,
-                           size_t count) {
-  (void)self;
-  return transfer_ticket(r, args, count, 0);
+zx_value http_poll(zx_value id) {
+  return ticket(id, "poll", zxv_undefined());
 }
 
-static ZxValue binary_ticket(ZxRuntime *r, ZxValue self, const ZxValue *args,
-                             size_t count) {
-  (void)self;
-  return transfer_ticket(r, args, count, 1);
+zx_value http_cancel(zx_value id) {
+  return ticket(id, "cancel", zxv_undefined());
 }
 
-void zx_http_register(ZxRuntime *r, void *host) {
-  (void)host;
-  zx_register_native(r, "http.start", start_text);
-  zx_register_native(r, "http.startBytes", start_binary);
-  zx_register_native(r, "http.textTicket", text_ticket);
-  zx_register_native(r, "http.binaryTicket", binary_ticket);
+zx_value http_start_bytes(zx_value input, zx_value decode_hex) {
+  return start_transfer(input, zxv_undefined(), decode_hex);
+}
+
+zx_value http_poll_bytes(zx_value id, zx_value decode_hex) {
+  return ticket(id, "poll", decode_hex);
+}
+
+zx_value http_read_bytes(zx_value id, zx_value decode_hex) {
+  return ticket(id, "readBytes", decode_hex);
 }
