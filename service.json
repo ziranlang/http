@@ -2,5 +2,9 @@
   "prepare": "zx_http_prepare",
   "native": {"sources": ["protocol.c", "curl.c"], "packages": ["libcurl"]},
   "android": {"sources": ["protocol.c", "android.c"], "java": ["Http.java"], "permissions": ["android.permission.INTERNET"]},
-  "web": "web.ts"
+  "web": {
+    "sources": ["protocol.c", "web.c"],
+    "adapter": "web-adapter.js",
+    "register": "zx_http_web_register"
+  }
 }

@@ -5,7 +5,8 @@ void zx_http_request_free(ZxHttpRequest *q) {
   http_request_free(q);
 }
 
-int zx_http_request(ZxRuntime *r, ZxValue input, ZxHttpRequest *q) {
+int zx_http_request_with_url(ZxRuntime *r, ZxValue input, ZxHttpRequest *q,
+                             int (*browser_url)(const char *)) {
   if (input.type != ZX_STRING || input.heap->length > 8388608) {
     return 0;
   }
@@ -36,7 +37,11 @@ int zx_http_request(ZxRuntime *r, ZxValue input, ZxHttpRequest *q) {
     q->id = (int)id.number;
     return 1;
   }
-  return http_start_fields(r, v, q);
+  return http_start_fields_with_url(r, v, q, browser_url);
+}
+
+int zx_http_request(ZxRuntime *r, ZxValue input, ZxHttpRequest *q) {
+  return zx_http_request_with_url(r, input, q, NULL);
 }
 
 ZxValue zx_http_error(ZxRuntime *r, const char *error) {
@@ -85,12 +90,6 @@ int zx_http_utf8(const unsigned char *s, size_t n) {
 
 ZxValue zx_http_done(ZxRuntime *r, long status, const char *body, size_t n,
                      const char *etag) {
-  if (status < 200 || status > 599) {
-    return zx_http_error(r, "network");
-  }
-  if (!zx_http_utf8((const unsigned char *)body, n)) {
-    return zx_http_error(r, "utf8");
-  }
   size_t length = etag ? strlen(etag) : 0;
   if (length > 256) {
     length = 0;
@@ -101,6 +100,18 @@ ZxValue zx_http_done(ZxRuntime *r, long status, const char *body, size_t n,
       length = 0;
     }
   }
+  return zx_http_text_result(r, status, body, n,
+                             length ? zx_utf8_bytes(r, etag, length) : zx_void());
+}
+
+ZxValue zx_http_text_result(ZxRuntime *r, long status, const char *body, size_t n,
+                            ZxValue etag) {
+  if (status < 200 || status > 599) {
+    return zx_http_error(r, "network");
+  }
+  if (!zx_http_utf8((const unsigned char *)body, n)) {
+    return zx_http_error(r, "utf8");
+  }
   ZxValue keys[4], values[4];
   size_t count = 0;
   keys[count] = zx_utf8(r, "state");
@@ -109,9 +120,9 @@ ZxValue zx_http_done(ZxRuntime *r, long status, const char *body, size_t n,
   values[count++] = zx_number(status);
   keys[count] = zx_utf8(r, "body");
   values[count++] = zx_utf8_bytes(r, body, n);
-  if (length) {
+  if (etag.type == ZX_STRING) {
     keys[count] = zx_utf8(r, "etag");
-    values[count++] = zx_utf8_bytes(r, etag, length);
+    values[count++] = etag;
   }
   return zx_json_stringify(r, zx_object(r, keys, values, count));
 }
@@ -124,9 +135,12 @@ ZxValue zx_http_bytes_ready(ZxRuntime *r, long status, size_t length) {
 
 ZxValue zx_http_bytes_part(ZxRuntime *r, const char *bytes, size_t length, int last) {
   static const char hex[] = "0123456789abcdef";
-  char encoded[HTTP_BYTES_PART * 2];
   if (length > HTTP_BYTES_PART) {
     return zx_http_error(r, "protocol");
+  }
+  char *encoded = malloc(length * 2 + 1);
+  if (!encoded) {
+    zx_error("out of memory");
   }
   for (size_t i = 0; i < length; i++) {
     unsigned char byte = (unsigned char)bytes[i];
@@ -134,6 +148,7 @@ ZxValue zx_http_bytes_part(ZxRuntime *r, const char *bytes, size_t length, int l
     encoded[i * 2 + 1] = hex[byte & 15];
   }
   ZxValue body = zx_utf8_bytes(r, encoded, length * 2);
+  free(encoded);
   ZxValue keys[] = {zx_utf8(r, "state"), zx_utf8(r, "body"), zx_utf8(r, "last")};
   ZxValue values[] = {zx_utf8(r, "chunk"), body, zx_boolean(last)};
   return zx_json_stringify(r, zx_object(r, keys, values, 3));

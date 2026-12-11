@@ -40,7 +40,8 @@ static inline void http_request_free(ZxHttpRequest *q) {
   memset(q, 0, sizeof *q);
 }
 
-static inline int http_start_fields(ZxRuntime *r, ZxValue v, ZxHttpRequest *q) {
+static inline int http_start_fields_with_url(ZxRuntime *r, ZxValue v, ZxHttpRequest *q,
+                                             int (*browser_url)(const char *)) {
   q->url = http_text(r, http_field(r, v, "url"), 8192);
   q->method = http_text(r, http_field(r, v, "method"), 7);
   ZxValue body = http_field(r, v, "body"), timeout = http_field(r, v, "timeout"),
@@ -57,7 +58,8 @@ static inline int http_start_fields(ZxRuntime *r, ZxValue v, ZxHttpRequest *q) {
   size_t offset = !strncmp(q->url, "https://", 8)  ? 8
                   : !strncmp(q->url, "http://", 7) ? 7
                                                    : 0;
-  if (!offset || !q->url[offset] || q->url[offset] == '/' || q->url[offset] == '?') {
+  if (!offset || (!browser_url && (!q->url[offset] || q->url[offset] == '/' ||
+                                   q->url[offset] == '?'))) {
     return 0;
   }
   int authority = 1;
@@ -66,7 +68,8 @@ static inline int http_start_fields(ZxRuntime *r, ZxValue v, ZxHttpRequest *q) {
     if (c == '/' || c == '?') {
       authority = 0;
     }
-    if (c < 33 || c > 126 || c == '#' || c == '\\' || (authority && c == '@')) {
+    if (c < 33 || c > 126 || c == '#' || c == '\\' ||
+        (!browser_url && authority && c == '@')) {
       return 0;
     }
   }
@@ -116,6 +119,10 @@ static inline int http_start_fields(ZxRuntime *r, ZxValue v, ZxHttpRequest *q) {
       }
     }
   }
-  return 1;
+  return !browser_url || browser_url(q->url);
+}
+
+static inline int http_start_fields(ZxRuntime *r, ZxValue v, ZxHttpRequest *q) {
+  return http_start_fields_with_url(r, v, q, NULL);
 }
 #endif
