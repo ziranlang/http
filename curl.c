@@ -134,6 +134,12 @@ static ZxValue start(ZxRuntime *r, Http *h, ZxHttpRequest *q) {
   } while (0)
   SET(CURLOPT_URL, q->url);
   SET(CURLOPT_PROTOCOLS_STR, "http,https");
+#ifdef _WIN32
+  /* Use the Windows trust store even when libcurl uses OpenSSL. The SDK's
+     cross-build certificate bundle path is not present on the target. */
+  SET(CURLOPT_SSL_OPTIONS, (long)CURLSSLOPT_NATIVE_CA);
+  SET(CURLOPT_CAINFO, NULL);
+#endif
   SET(CURLOPT_FOLLOWLOCATION, 0L);
   SET(CURLOPT_NOSIGNAL, 1L);
   SET(CURLOPT_TIMEOUT_MS, q->timeout);
