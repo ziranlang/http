@@ -1,6 +1,7 @@
 {
   "format": 1,
   "name": "ziran/http",
+  "license": "BSD-3-Clause",
   "description": "Make HTTP requests without blocking the app.",
   "entries": {
     "text": {
@@ -23,6 +24,7 @@
     ]
   },
   "assets": [
+    "LICENSE",
     "audit/README.md",
     "audit/report.json"
   ]
