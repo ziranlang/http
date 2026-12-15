@@ -18,7 +18,7 @@ const request = start({
 ```
 
 Timeouts are milliseconds, from 1 to 120,000. Response limits are bytes after
-HTTP content decoding, from 1 to 5,242,880. Request bodies are at most 1,048,576
+HTTP content decoding, from 1 to 5,242,880. Request bodies are at most 8,388,608
 UTF-8 bytes. Invalid UTF-8 responses fail with `utf8`; embedded NULs and Unicode
 remain intact. Done results carry `etag`, the response's entity tag when the
 host received a well-formed one (an empty string otherwise). Callers can send
