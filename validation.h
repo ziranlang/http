@@ -56,7 +56,8 @@ static inline int http_valid_method(const char *method, int binary,
     return !body_length;
   }
   return !strcmp(method, "POST") || !strcmp(method, "PUT") ||
-         !strcmp(method, "DELETE") || !strcmp(method, "OPTIONS");
+         !strcmp(method, "PATCH") || !strcmp(method, "DELETE") ||
+         !strcmp(method, "OPTIONS");
 }
 
 static inline int http_valid_header(const char *name, const char *value) {

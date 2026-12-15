@@ -13,7 +13,7 @@ const request = start({
   timeout:10000, maxBytes:65536,
 });
 // Keep the ID when state is "started". Poll it on subsequent application ticks;
-// handle "pending", "done" (status/body/etag), or "error" (error code).
+// handle "pending", "done" (status/body/headers/etag), or "error" (error code).
 // cancel(id) releases a request when its owner no longer needs it.
 ```
 
@@ -23,28 +23,33 @@ UTF-8 bytes. Invalid UTF-8 responses fail with `utf8`; embedded NULs and Unicode
 remain intact. Done results carry `etag`, the response's entity tag when the
 host received a well-formed one (an empty string otherwise). Callers can send
 it back in an `If-None-Match` request header; a matching tag answers `done`
-with status 304 and an empty body. Browsers expose the tag only when the
-server lists `ETag` in `Access-Control-Expose-Headers`. There are at most
+with status 304 and an empty body. For cross-origin requests, expose `ETag`
+in `Access-Control-Expose-Headers` so browsers can read it. There are at most
 eight outstanding requests, including completed requests whose results have
 not yet been polled. Polling a terminal result or cancelling consumes its ID.
 IDs are not reused within a host instance.
 
-The supported methods are GET, POST, PUT, DELETE, HEAD and OPTIONS. GET and HEAD
-require empty bodies. Header names and values are checked before dispatch;
-transport-owned headers, URL credentials and fragments are rejected. Supply
+Text `done` results include `headers`, an array of `{name, value}` pairs from
+the final response. Compare names case-insensitively. Native and Android hosts
+keep repeated fields separate. Browsers expose only the fields available
+through Fetch, which may combine repeated values and enforces CORS.
+
+The supported methods are GET, POST, PUT, PATCH, DELETE, HEAD and OPTIONS.
+GET and HEAD require empty bodies. The host checks request headers before
+dispatch and rejects transport-owned headers, URL credentials and fragments. Supply
 `Content-Type: application/json` explicitly for JSON. Status codes, including
 401 and 500, are ordinary `done` results. The module performs no authentication,
 retries, redirects, account selection or persistence. HTTPS uses the platform's
 certificate verification.
 
 Native builds link libcurl only when the image binds this service. Install its
-development package with pkg-config metadata and asynchronous DNS support. The
-multi interface advances transfers on `poll`, so the application must keep
-polling while requests are active. Android uses a Java provider with
-bounded workers; its class and INTERNET permission enter the APK only when the
-service is present. Browsers use fetch and AbortController with credentials and
-caching disabled. Browser CORS rules still apply, and inaccessible redirects
-produce `network` errors. Hosts release outstanding work when disposed.
+development package with pkg-config metadata, the header API and asynchronous
+DNS support. The multi interface advances transfers on `poll`, so the application
+must keep polling while requests are active. Android uses a Java provider
+with bounded workers. Its class and INTERNET permission enter the APK only
+when the service is present. Browsers use fetch and AbortController with
+credentials and caching disabled. Inaccessible redirects produce `network`
+errors. Hosts release outstanding work when disposed.
 
 Other errors are `request`, `capacity`, `unknown`, `size`, `timeout`, `network`,
 `unavailable` and `protocol`. A host without this service returns `unavailable`,

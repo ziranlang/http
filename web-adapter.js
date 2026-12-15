@@ -37,8 +37,14 @@ addToLibrary({
             reader.releaseLock();
           }
         }
-        const etag = binary ? 0 : Module.zxTextNew(response.headers.get("etag") ?? "");
-        _zx_http_web_complete(id, etag);
+        const headers = binary
+          ? 0
+          : Module.zxTextNew(
+              JSON.stringify(
+                Array.from(response.headers, ([name, value]) => ({ name, value }))
+              )
+            );
+        _zx_http_web_complete(id, headers);
       } catch {
         _zx_http_web_network(id);
       } finally {

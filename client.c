@@ -92,10 +92,22 @@ static zx_value invoke(zx_value request, zx_value decode_hex) {
   zx_value body = field(reply, "body");
   if (!binary && zxv_equal(state, zxv_string("done")) && integer(status, 200, 599) &&
       zxv_is_string(body)) {
+    zx_value headers = field(reply, "headers");
+    if (!zxv_is_array(headers)) {
+      return failure(zxv_string("protocol"));
+    }
+    for (size_t i = 0; i < zxv_length(headers); i++) {
+      zx_value header = zxv_get(headers, zxv_number(i));
+      if (!zxv_is_string(field(header, "name")) ||
+          !zxv_is_string(field(header, "value"))) {
+        return failure(zxv_string("protocol"));
+      }
+    }
     zx_value etag = field(reply, "etag");
     zx_value object = result(state);
     set(object, "status", status);
     set(object, "body", body);
+    set(object, "headers", headers);
     set(object, "etag", zxv_is_string(etag) ? etag : zxv_string(""));
     return object;
   }

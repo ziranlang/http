@@ -9,7 +9,7 @@
 #include <uchar.h>
 
 typedef struct {
-  int id, binary, status, etag;
+  int id, binary, status, headers;
   int complete, ready;
   const char *error;
   size_t limit, capacity, length, cursor;
@@ -45,8 +45,8 @@ static void release(Transfer *transfer) {
   if (transfer->binary) {
     broker.reserved -= transfer->limit;
   }
-  if (transfer->etag) {
-    zx_web_text_release(transfer->etag);
+  if (transfer->headers) {
+    zx_web_text_release(transfer->headers);
   }
   free(transfer->body);
   *transfer = (Transfer){0};
@@ -112,15 +112,15 @@ EMSCRIPTEN_KEEPALIVE char *zx_http_web_chunk(int id, size_t length) {
   return start;
 }
 
-EMSCRIPTEN_KEEPALIVE void zx_http_web_complete(int id, int etag) {
+EMSCRIPTEN_KEEPALIVE void zx_http_web_complete(int id, int headers) {
   Transfer *transfer = lookup(id);
   if (!transfer || transfer->complete) {
-    if (etag) {
-      zx_web_text_release(etag);
+    if (headers) {
+      zx_web_text_release(headers);
     }
     return;
   }
-  transfer->etag = etag;
+  transfer->headers = headers;
   transfer->complete = 1;
 }
 
@@ -174,22 +174,20 @@ static ZxValue poll(ZxRuntime *r, Transfer *transfer) {
   if (transfer->error) {
     reply = zx_http_error(r, transfer->error);
   } else {
-    ZxValue etag = zx_utf8(r, "");
-    if (transfer->etag) {
-      size_t length = zx_web_text_length(transfer->etag);
-      uint16_t *units = length ? malloc(length * sizeof *units) : NULL;
-      if (length && !units) {
-        zx_error("out of memory");
-      }
-      if (length) {
-        zx_web_text_units(transfer->etag, units);
-        etag = zx_string(r, units, length);
-      }
-      free(units);
+    size_t length = zx_web_text_length(transfer->headers);
+    uint16_t *units = length ? malloc(length * sizeof *units) : NULL;
+    if (length && !units) {
+      zx_error("out of memory");
     }
+    if (length) {
+      zx_web_text_units(transfer->headers, units);
+    }
+    ZxValue parsed = zx_json_parse(r, zx_string(r, units, length), 1);
+    free(units);
+    ZxValue headers = zx_get(r, parsed, zx_utf8(r, "value"));
     reply =
         zx_http_text_result(r, transfer->status, transfer->body ? transfer->body : "",
-                            transfer->length, etag);
+                            transfer->length, headers);
   }
   release(transfer);
   return reply;

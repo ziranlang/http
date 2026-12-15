@@ -22,7 +22,7 @@ export interface BinaryRequest {
 }
 
 export interface Request extends BinaryRequest {
-  method: "GET" | "POST" | "PUT" | "DELETE" | "HEAD" | "OPTIONS";
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
   body: string;
 }
 
@@ -32,7 +32,8 @@ type TransferResult =
   | { state: "cancelled" }
   | { state: "error"; error: string };
 export type Result =
-  TransferResult | { state: "done"; status: number; body: string; etag: string };
+  | TransferResult
+  | { state: "done"; status: number; body: string; etag: string; headers: Header[] };
 export type BinaryResult =
   | TransferResult
   | { state: "bytes"; status: number; length: number }

@@ -88,31 +88,46 @@ int zx_http_utf8(const unsigned char *s, size_t n) {
   return 1;
 }
 
-ZxValue zx_http_done(ZxRuntime *r, long status, const char *body, size_t n,
-                     const char *etag) {
-  size_t length = etag ? strlen(etag) : 0;
-  if (length > 256) {
-    length = 0;
-  }
-  for (size_t i = 0; i < length; i++) {
-    unsigned char c = (unsigned char)etag[i];
-    if (c < 33 || c > 126) {
-      length = 0;
+/* Preserve the existing entity-tag shortcut without filtering response fields
+   through the request-only header allowlist. */
+static ZxValue entity_tag(ZxRuntime *r, ZxValue headers) {
+  for (size_t i = headers.heap->length; i; i--) {
+    ZxValue field = headers.heap->items[i - 1];
+    ZxValue name = http_field(r, field, "name");
+    if (name.type != ZX_STRING || name.heap->length != 4) {
+      continue;
     }
+    const uint16_t *s = name.heap->text;
+    if ((s[0] | 32) != 'e' || (s[1] | 32) != 't' || (s[2] | 32) != 'a' ||
+        (s[3] | 32) != 'g') {
+      continue;
+    }
+    ZxValue tag = http_field(r, field, "value");
+    if (tag.type != ZX_STRING || !tag.heap->length || tag.heap->length > 256) {
+      continue;
+    }
+    for (size_t j = 0; j < tag.heap->length; j++) {
+      if (tag.heap->text[j] < 33 || tag.heap->text[j] > 126) {
+        return zx_void();
+      }
+    }
+    return tag;
   }
-  return zx_http_text_result(r, status, body, n,
-                             length ? zx_utf8_bytes(r, etag, length) : zx_void());
+  return zx_void();
 }
 
 ZxValue zx_http_text_result(ZxRuntime *r, long status, const char *body, size_t n,
-                            ZxValue etag) {
+                            ZxValue headers) {
   if (status < 200 || status > 599) {
     return zx_http_error(r, "network");
   }
   if (!zx_http_utf8((const unsigned char *)body, n)) {
     return zx_http_error(r, "utf8");
   }
-  ZxValue keys[4], values[4];
+  if (headers.type != ZX_ARRAY) {
+    return zx_http_error(r, "protocol");
+  }
+  ZxValue keys[5], values[5];
   size_t count = 0;
   keys[count] = zx_utf8(r, "state");
   values[count++] = zx_utf8(r, "done");
@@ -120,6 +135,9 @@ ZxValue zx_http_text_result(ZxRuntime *r, long status, const char *body, size_t 
   values[count++] = zx_number(status);
   keys[count] = zx_utf8(r, "body");
   values[count++] = zx_utf8_bytes(r, body, n);
+  keys[count] = zx_utf8(r, "headers");
+  values[count++] = headers;
+  ZxValue etag = entity_tag(r, headers);
   if (etag.type == ZX_STRING) {
     keys[count] = zx_utf8(r, "etag");
     values[count++] = etag;

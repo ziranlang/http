@@ -242,6 +242,20 @@ public final class Http {
                 return;
             }
             JSONObject done = state("done").put("status", status).put("body", text);
+            JSONArray responseHeaders = new JSONArray();
+            for (int i = 0;; i++) {
+                String name = connection.getHeaderFieldKey(i);
+                String value = connection.getHeaderField(i);
+                if (name == null && value == null) {
+                    break;
+                }
+                // Skip the status line. Indexed access keeps repeated fields.
+                if (name != null && value != null) {
+                    responseHeaders.put(
+                        new JSONObject().put("name", name).put("value", value));
+                }
+            }
+            done.put("headers", responseHeaders);
             String etag = connection.getHeaderField("ETag");
             if (entityTag(etag))
                 done.put("etag", etag);
