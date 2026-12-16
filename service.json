@@ -5,6 +5,7 @@
   "android": {"sources": ["protocol.c", "android.c"], "java": ["Http.java"], "permissions": ["android.permission.INTERNET"]},
   "web": {
     "sources": ["protocol.c", "web.c"],
+    "features": ["host-suspension"],
     "adapter": "web-adapter.js",
     "register": "zx_http_web_register"
   }

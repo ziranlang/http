@@ -37,13 +37,14 @@ addToLibrary({
             reader.releaseLock();
           }
         }
-        const headers = binary
-          ? 0
-          : Module.zxTextNew(
-              JSON.stringify(
-                Array.from(response.headers, ([name, value]) => ({ name, value }))
-              )
-            );
+        const headers =
+          binary === 1
+            ? 0
+            : Module.zxTextNew(
+                JSON.stringify(
+                  Array.from(response.headers, ([name, value]) => ({ name, value }))
+                )
+              );
         _zx_http_web_complete(id, headers);
       } catch {
         _zx_http_web_network(id);
@@ -98,7 +99,9 @@ addToLibrary({
       body:
         verb === "GET" || verb === "HEAD"
           ? undefined
-          : zxHttp.decoder.decode(HEAPU8.subarray(body, body + length)),
+          : binary === 2
+            ? HEAPU8.slice(body, body + length)
+            : zxHttp.decoder.decode(HEAPU8.subarray(body, body + length)),
       signal: controller.signal,
       redirect: "manual",
       credentials: "omit",

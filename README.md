@@ -80,8 +80,11 @@ providers, which also check requests received directly from other callers.
 For synchronous library APIs, `http_execute(request, byteLength)` in `client.c`
 uses the same validation, timeout, transfer limits and reply as `start` and
 `poll`. It waits on the native transport or Android worker. Keep it off the UI
-thread. Web returns `synchronous_io_unavailable` before sending a request,
-because browser fetch needs the event loop to complete.
+thread on native and Android hosts. On web, the synchronous guest frame
+suspends while Fetch performs the I/O, then resumes once with its reply. The
+browser event loop remains available. The service descriptor selects this
+host suspension contract; ordinary synchronous providers keep their existing
+string ABI.
 
 `http_execute_binary(input, encodeHex, decodeHex)` in `client.c` is the
 synchronous binary counterpart. The `body` is a byte array with values 0-255
@@ -94,8 +97,8 @@ to 32 MiB plus 16 bytes. A done result carries `status`, the raw `bytes` array
 (decoded with the bytes module's `decodeHex`) and `headers`; there is no
 entity-tag shortcut, and the HTTP reason phrase is not transported. Native
 libcurl drains its multi handle and Android waits on its worker, so the call
-blocks until the transfer finishes; keep it off the UI thread. Web returns
-`synchronous_io_unavailable` before any network I/O, with no hidden fallback.
+blocks until the transfer finishes; keep it off the UI thread. Web suspends the
+guest frame until Fetch completes and preserves the opaque request bytes.
 
 The public `executeBinary(request)` export in `text.c` supplies the shared hex
 codecs to this C99 implementation. It accepts the same byte-array request and
@@ -124,6 +127,17 @@ no third-party source copied. Libcurl remains native I/O only.
 In the SDK checkout, `tests/coverage/requests/multipart.c` and `multipart.py`
 compare the writer's exact binary and UTF-8 output against that pinned urllib3.
 Six-frontend HTTP examples exercise validation; successful request and response
-byte comparisons are separate loopback tests. Browser synchronous execution
-remains unavailable, and Android Java compilation alone does not establish
-device behavior.
+byte comparisons are separate loopback tests. In
+`tests/coverage/requests/transport.mjs`, one ZX image runs on Linux and in
+Chromium's interpreted JavaScript, compiled JavaScript and C/Wasm executors.
+It checks binary POST/GET, response headers, 404, size and timeout errors,
+network failure, cancellation and disposal during a suspended call. Fetch
+invocation counts and successful server request counts detect replay. Android
+Java compilation alone does not establish device behavior.
+
+The web bridge uses Emscripten's documented
+[Asyncify](https://emscripten.org/docs/porting/asyncify.html) API for the C
+executor. Emscripten is MIT/NCSA licensed; no upstream implementation source
+is copied. JavaScript executors use the existing versioned host suspension
+entry point. C owns HTTP validation, limits and reply construction; Fetch and
+AbortController own browser I/O and cancellation.

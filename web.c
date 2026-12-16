@@ -9,7 +9,7 @@
 #include <uchar.h>
 
 typedef struct {
-  int id, binary, status, headers;
+  int id, binary, execute_binary, completion, status, headers;
   int complete, ready;
   const char *error;
   size_t limit, capacity, length, cursor;
@@ -20,9 +20,11 @@ static struct {
   int next, disposed;
   size_t reserved;
   Transfer transfers[HTTP_CAPACITY];
-  uint16_t *request, *reply;
-  size_t request_capacity, reply_capacity;
+  uint16_t *request;
+  size_t request_capacity;
 } broker;
+
+static void finish(Transfer *transfer);
 
 extern int zx_http_adapter_url(const char *);
 extern void zx_http_adapter_init(void);
@@ -42,7 +44,7 @@ static Transfer *lookup(int id) {
 }
 
 static void release(Transfer *transfer) {
-  if (transfer->binary) {
+  if (transfer->binary || transfer->execute_binary) {
     broker.reserved -= transfer->limit;
   }
   if (transfer->headers) {
@@ -56,6 +58,9 @@ static void fail(Transfer *transfer, const char *error) {
   if (transfer && !transfer->complete) {
     transfer->error = error;
     transfer->complete = 1;
+    if (transfer->completion) {
+      finish(transfer);
+    }
   }
 }
 
@@ -122,6 +127,9 @@ EMSCRIPTEN_KEEPALIVE void zx_http_web_complete(int id, int headers) {
   }
   transfer->headers = headers;
   transfer->complete = 1;
+  if (transfer->completion) {
+    finish(transfer);
+  }
 }
 
 static ZxValue state(ZxRuntime *r, const char *name, int id) {
@@ -132,17 +140,23 @@ static ZxValue state(ZxRuntime *r, const char *name, int id) {
 
 static ZxValue start(ZxRuntime *r, ZxHttpRequest *q) {
   int binary = q->op == HTTP_START_BYTES;
-  size_t reservation = binary ? q->max_bytes : 0;
+  int execute_binary = q->op == HTTP_EXECUTE_BINARY;
+  size_t reservation = binary || execute_binary ? q->max_bytes : 0;
   Transfer *transfer = lookup(0);
   if (!transfer || broker.next == INT_MAX ||
       reservation > HTTP_BYTES_RESERVED - broker.reserved) {
     return zx_http_error(r, "capacity");
   }
   int id = ++broker.next;
-  *transfer = (Transfer){.id = id, .binary = binary, .limit = q->max_bytes};
+  *transfer = (Transfer){.id = id,
+                         .binary = binary,
+                         .execute_binary = execute_binary,
+                         .limit = q->max_bytes};
+  q->id = id;
   broker.reserved += reservation;
   zx_http_adapter_start(id, q->url, q->method, q->body, q->body_length, (int)q->timeout,
-                        binary, q->names, q->values, q->header_count);
+                        execute_binary ? 2 : binary, q->names, q->values,
+                        q->header_count);
   return state(r, "started", id);
 }
 
@@ -185,23 +199,31 @@ static ZxValue poll(ZxRuntime *r, Transfer *transfer) {
     ZxValue parsed = zx_json_parse(r, zx_string(r, units, length), 1);
     free(units);
     ZxValue headers = zx_get(r, parsed, zx_utf8(r, "value"));
-    reply =
-        zx_http_text_result(r, transfer->status, transfer->body ? transfer->body : "",
-                            transfer->length, headers);
+    const char *body = transfer->body ? transfer->body : "";
+    reply = transfer->execute_binary ? zx_http_binary_result(r, transfer->status, body,
+                                                             transfer->length, headers)
+                                     : zx_http_text_result(r, transfer->status, body,
+                                                           transfer->length, headers);
   }
   release(transfer);
   return reply;
+}
+
+static void finish(Transfer *transfer) {
+  int completion = transfer->completion;
+  transfer->completion = 0;
+  ZxRuntime codec = {0};
+  ZxValue reply = poll(&codec, transfer);
+  zx_web_service_complete(completion, reply.heap->text, (ptrdiff_t)reply.heap->length);
+  zx_dispose(&codec);
 }
 
 static ZxValue dispatch(ZxRuntime *r, ZxHttpRequest *request) {
   if (request->op == HTTP_CA_BUNDLE) {
     return zx_http_error(r, "no_bundle");
   }
-  /* Fetch completion needs the event loop. Reject before starting any I/O. */
-  if (request->op == HTTP_EXECUTE || request->op == HTTP_EXECUTE_BINARY) {
-    return zx_http_error(r, "synchronous_io_unavailable");
-  }
-  if (request->op == HTTP_START || request->op == HTTP_START_BYTES) {
+  if (request->op == HTTP_START || request->op == HTTP_START_BYTES ||
+      request->op == HTTP_EXECUTE || request->op == HTTP_EXECUTE_BINARY) {
     return start(r, request);
   }
   Transfer *transfer = lookup(request->id);
@@ -230,13 +252,14 @@ static uint16_t *reserve(uint16_t *buffer, size_t *capacity, size_t units) {
   return buffer;
 }
 
-static ptrdiff_t call(void *state, ptrdiff_t length, const uint16_t **result) {
+static void call(void *state, ptrdiff_t length, int completion) {
   (void)state;
   if (broker.disposed) {
     static const char16_t unavailable[] =
         u"{\"state\":\"error\",\"error\":\"unavailable\"}";
-    *result = unavailable;
-    return sizeof unavailable / sizeof *unavailable - 1;
+    zx_web_service_complete(completion, unavailable,
+                            sizeof unavailable / sizeof *unavailable - 1);
+    return;
   }
   ZxRuntime codec = {0};
   ZxValue reply;
@@ -250,17 +273,25 @@ static ptrdiff_t call(void *state, ptrdiff_t length, const uint16_t **result) {
     }
     ZxValue input = zx_string(&codec, broker.request, size);
     ZxHttpRequest request = {0};
-    reply = zx_http_request_with_url(&codec, input, &request, zx_http_adapter_url)
-                ? dispatch(&codec, &request)
-                : zx_http_error(&codec, "request");
+    if (zx_http_request_with_url(&codec, input, &request, zx_http_adapter_url)) {
+      reply = dispatch(&codec, &request);
+      if ((request.op == HTTP_EXECUTE || request.op == HTTP_EXECUTE_BINARY) &&
+          request.id) {
+        Transfer *transfer = lookup(request.id);
+        if (transfer) {
+          transfer->completion = completion;
+          zx_http_request_free(&request);
+          zx_dispose(&codec);
+          return;
+        }
+      }
+    } else {
+      reply = zx_http_error(&codec, "request");
+    }
     zx_http_request_free(&request);
   }
-  size_t size = reply.heap->length;
-  broker.reply = reserve(broker.reply, &broker.reply_capacity, size);
-  memcpy(broker.reply, reply.heap->text, size * sizeof *broker.reply);
+  zx_web_service_complete(completion, reply.heap->text, (ptrdiff_t)reply.heap->length);
   zx_dispose(&codec);
-  *result = broker.reply;
-  return (ptrdiff_t)size;
 }
 
 static void dispose(void *state) {
@@ -270,18 +301,21 @@ static void dispose(void *state) {
     Transfer *transfer = &broker.transfers[i];
     if (transfer->id) {
       zx_http_adapter_abort(transfer->id);
-      release(transfer);
+      if (transfer->completion) {
+        fail(transfer, "unavailable");
+      } else {
+        release(transfer);
+      }
     }
   }
   free(broker.request);
-  free(broker.reply);
-  broker.request = broker.reply = NULL;
-  broker.request_capacity = broker.reply_capacity = 0;
+  broker.request = NULL;
+  broker.request_capacity = 0;
 }
 
 void zx_http_web_register(ZxRuntime *r, void *host) {
   (void)r;
   (void)host;
   zx_http_adapter_init();
-  zx_web_register_service("http", call, dispose, &broker);
+  zx_web_register_async_service("http", call, dispose, &broker);
 }
