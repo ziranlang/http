@@ -194,6 +194,10 @@ static ZxValue poll(ZxRuntime *r, Transfer *transfer) {
 }
 
 static ZxValue dispatch(ZxRuntime *r, ZxHttpRequest *request) {
+  /* Fetch completion needs the event loop. Reject before starting any I/O. */
+  if (request->op == HTTP_EXECUTE) {
+    return zx_http_error(r, "synchronous_io_unavailable");
+  }
   if (request->op == HTTP_START || request->op == HTTP_START_BYTES) {
     return start(r, request);
   }

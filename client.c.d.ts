@@ -5,6 +5,11 @@ export function http_start(
   byteLength: (text: string) => number
 ): unknown;
 
+export function http_execute(
+  request: unknown,
+  byteLength: (text: string) => number
+): unknown;
+
 export function http_poll(id: number): unknown;
 
 export function http_cancel(id: number): unknown;

@@ -76,3 +76,9 @@ validation, ticket handling and reply decoding. Its `.zx.d.ts` file describes
 the public API. The image binds the `http` service for network operations.
 `validation.h` shares the URL, method and header rules with the service
 providers, which also check requests received directly from other callers.
+
+For synchronous library APIs, `http_execute(request, byteLength)` in `client.c`
+uses the same validation, timeout, transfer limits and reply as `start` and
+`poll`. It waits on the native transport or Android worker. Keep it off the UI
+thread. Web returns `synchronous_io_unavailable` before sending a request,
+because browser fetch needs the event loop to complete.

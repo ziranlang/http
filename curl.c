@@ -179,7 +179,7 @@ static ZxValue start(ZxRuntime *r, Http *h, ZxHttpRequest *q) {
   if (curl_multi_perform(h->multi, &running) != CURLM_OK) {
     goto failed;
   }
-  t->id = ++h->next_id;
+  q->id = t->id = ++h->next_id;
   char reply[64];
   snprintf(reply, sizeof reply, "{\"state\":\"started\",\"id\":%d}", t->id);
   return zx_utf8(r, reply);
@@ -196,10 +196,15 @@ static ZxValue call(ZxRuntime *r, void *state, ZxValue request) {
     zx_http_request_free(&q);
     return zx_http_error(r, "request");
   }
-  if (q.op == HTTP_START || q.op == HTTP_START_BYTES) {
+  if (q.op == HTTP_START || q.op == HTTP_START_BYTES || q.op == HTTP_EXECUTE) {
     ZxValue reply = start(r, h, &q);
+    int wait_id = q.op == HTTP_EXECUTE ? q.id : 0;
     zx_http_request_free(&q);
-    return reply;
+    if (!wait_id) {
+      return reply;
+    }
+    q.op = HTTP_EXECUTE;
+    q.id = wait_id;
   }
   Transfer *t = NULL;
   for (int i = 0; i < HTTP_CAPACITY; i++) {
@@ -229,26 +234,37 @@ static ZxValue call(ZxRuntime *r, void *state, ZxValue request) {
     }
     return reply;
   }
-  int running;
-  if (curl_multi_perform(h->multi, &running) != CURLM_OK) {
-    clear(h, t);
-    return zx_http_error(r, "network");
-  }
-  CURLMsg *message;
-  int remaining;
-  while ((message = curl_multi_info_read(h->multi, &remaining))) {
-    if (message->msg != CURLMSG_DONE) {
-      continue;
+  /* Drain completions for all handles, even while a synchronous caller
+     waits for one. Ordinary poll remains nonblocking. */
+  for (;;) {
+    int running;
+    if (curl_multi_perform(h->multi, &running) != CURLM_OK) {
+      clear(h, t);
+      return zx_http_error(r, "network");
     }
-    Transfer *completed = NULL;
-    curl_easy_getinfo(message->easy_handle, CURLINFO_PRIVATE, &completed);
-    if (completed) {
-      completed->done = 1;
-      completed->result = message->data.result;
+    CURLMsg *message;
+    int remaining;
+    while ((message = curl_multi_info_read(h->multi, &remaining))) {
+      if (message->msg != CURLMSG_DONE) {
+        continue;
+      }
+      Transfer *completed = NULL;
+      curl_easy_getinfo(message->easy_handle, CURLINFO_PRIVATE, &completed);
+      if (completed) {
+        completed->done = 1;
+        completed->result = message->data.result;
+      }
     }
-  }
-  if (!t->done) {
-    return zx_utf8(r, "{\"state\":\"pending\"}");
+    if (t->done) {
+      break;
+    }
+    if (q.op != HTTP_EXECUTE) {
+      return zx_utf8(r, "{\"state\":\"pending\"}");
+    }
+    if (curl_multi_poll(h->multi, NULL, 0, 1000, NULL) != CURLM_OK) {
+      clear(h, t);
+      return zx_http_error(r, "network");
+    }
   }
   long status = 0;
   curl_easy_getinfo(t->easy, CURLINFO_RESPONSE_CODE, &status);

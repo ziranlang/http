@@ -160,7 +160,7 @@ static int valid_headers(zx_value headers) {
 }
 
 static zx_value start_transfer(zx_value input, zx_value byte_length,
-                               zx_value decode_hex) {
+                               zx_value decode_hex, const char *op) {
   int binary = !zxv_equal(decode_hex, zxv_undefined());
   zx_value url = field(input, "url");
   zx_value method = binary ? zxv_string("GET") : field(input, "method");
@@ -185,7 +185,7 @@ static zx_value start_transfer(zx_value input, zx_value byte_length,
     return failure(zxv_string("request"));
   }
   zx_value request = zxv_object();
-  set(request, "op", zxv_string(binary ? "startBytes" : "start"));
+  set(request, "op", zxv_string(op));
   set(request, "url", url);
   set(request, "method", method);
   set(request, "headers", headers);
@@ -206,7 +206,11 @@ static zx_value ticket(zx_value id, const char *op, zx_value decode_hex) {
 }
 
 zx_value http_start(zx_value input, zx_value byte_length) {
-  return start_transfer(input, byte_length, zxv_undefined());
+  return start_transfer(input, byte_length, zxv_undefined(), "start");
+}
+
+zx_value http_execute(zx_value input, zx_value byte_length) {
+  return start_transfer(input, byte_length, zxv_undefined(), "execute");
 }
 
 zx_value http_poll(zx_value id) {
@@ -218,7 +222,7 @@ zx_value http_cancel(zx_value id) {
 }
 
 zx_value http_start_bytes(zx_value input, zx_value decode_hex) {
-  return start_transfer(input, zxv_undefined(), decode_hex);
+  return start_transfer(input, zxv_undefined(), decode_hex, "startBytes");
 }
 
 zx_value http_poll_bytes(zx_value id, zx_value decode_hex) {

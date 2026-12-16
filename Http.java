@@ -75,6 +75,7 @@ public final class Http {
             t.result = result;
         if (t.timer != null)
             t.timer.cancel(false);
+        notifyAll();
     }
     private synchronized void completeBytes(Transfer t, int status, byte[] bytes)
         throws JSONException {
@@ -119,7 +120,7 @@ public final class Http {
         try {
             JSONObject q = new JSONObject(request);
             String op = q.getString("op");
-            if (op.equals("start") || op.equals("startBytes")) {
+            if (op.equals("start") || op.equals("startBytes") || op.equals("execute")) {
                 int requested = op.equals("startBytes") ? q.getInt("maxBytes") : 0;
                 int reserved = 0;
                 for (Transfer active : transfers.values())
@@ -141,6 +142,20 @@ public final class Http {
                     stop(t);
                     transfers.remove(id);
                     return error("capacity").toString();
+                }
+                if (op.equals("execute")) {
+                    try {
+                        while (t.result == null) {
+                            wait();
+                        }
+                        return t.result.toString();
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                        stop(t);
+                        return error("cancelled").toString();
+                    } finally {
+                        transfers.remove(id);
+                    }
                 }
                 return state("started").put("id", id).toString();
             }

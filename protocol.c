@@ -21,6 +21,7 @@ int zx_http_request_with_url(ZxRuntime *r, ZxValue input, ZxHttpRequest *q,
   }
   q->op = !strcmp(op, "start")        ? HTTP_START
           : !strcmp(op, "startBytes") ? HTTP_START_BYTES
+          : !strcmp(op, "execute")    ? HTTP_EXECUTE
           : !strcmp(op, "poll")       ? HTTP_POLL
           : !strcmp(op, "cancel")     ? HTTP_CANCEL
           : !strcmp(op, "readBytes")  ? HTTP_READ_BYTES
@@ -29,7 +30,7 @@ int zx_http_request_with_url(ZxRuntime *r, ZxValue input, ZxHttpRequest *q,
   if (!q->op) {
     return 0;
   }
-  if (q->op != HTTP_START && q->op != HTTP_START_BYTES) {
+  if (q->op != HTTP_START && q->op != HTTP_START_BYTES && q->op != HTTP_EXECUTE) {
     ZxValue id = http_field(r, v, "id");
     if (!http_integer(id, 1, 2147483647)) {
       return 0;
