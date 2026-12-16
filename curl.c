@@ -7,7 +7,7 @@
 #include <stdio.h>
 
 typedef struct {
-  int id, done, oversized, binary, ready;
+  int id, done, oversized, binary, sync_binary, ready;
   CURL *easy;
   CURLcode result;
   struct curl_slist *headers;
@@ -126,6 +126,7 @@ static ZxValue start(ZxRuntime *r, Http *h, ZxHttpRequest *q) {
   }
   t->limit = q->max_bytes;
   t->binary = binary;
+  t->sync_binary = q->op == HTTP_EXECUTE_BINARY;
 #define SET(option, value)                                                             \
   do {                                                                                 \
     if (curl_easy_setopt(t->easy, option, value) != CURLE_OK)                          \
@@ -212,9 +213,10 @@ static ZxValue call(ZxRuntime *r, void *state, ZxValue request) {
 #endif
     return zx_http_error(r, "no_bundle");
   }
-  if (q.op == HTTP_START || q.op == HTTP_START_BYTES || q.op == HTTP_EXECUTE) {
+  if (q.op == HTTP_START || q.op == HTTP_START_BYTES || q.op == HTTP_EXECUTE ||
+      q.op == HTTP_EXECUTE_BINARY) {
     ZxValue reply = start(r, h, &q);
-    int wait_id = q.op == HTTP_EXECUTE ? q.id : 0;
+    int wait_id = q.op == HTTP_EXECUTE || q.op == HTTP_EXECUTE_BINARY ? q.id : 0;
     zx_http_request_free(&q);
     if (!wait_id) {
       return reply;
@@ -284,6 +286,18 @@ static ZxValue call(ZxRuntime *r, void *state, ZxValue request) {
   }
   long status = 0;
   curl_easy_getinfo(t->easy, CURLINFO_RESPONSE_CODE, &status);
+  if (t->sync_binary) {
+    ZxValue reply =
+        t->oversized                            ? zx_http_error(r, "size")
+        : t->result == CURLE_OPERATION_TIMEDOUT ? zx_http_error(r, "timeout")
+        : t->result != CURLE_OK                 ? zx_http_error(r, "network")
+        : status < 200 || status > 599
+            ? zx_http_error(r, "network")
+            : zx_http_binary_result(r, status, t->body ? t->body : "", t->length,
+                                    response_headers(r, t->easy));
+    clear(h, t);
+    return reply;
+  }
   if (t->binary && !t->oversized && t->result == CURLE_OK && status >= 200 &&
       status <= 599) {
     t->ready = 1;

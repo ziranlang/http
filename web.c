@@ -198,7 +198,7 @@ static ZxValue dispatch(ZxRuntime *r, ZxHttpRequest *request) {
     return zx_http_error(r, "no_bundle");
   }
   /* Fetch completion needs the event loop. Reject before starting any I/O. */
-  if (request->op == HTTP_EXECUTE) {
+  if (request->op == HTTP_EXECUTE || request->op == HTTP_EXECUTE_BINARY) {
     return zx_http_error(r, "synchronous_io_unavailable");
   }
   if (request->op == HTTP_START || request->op == HTTP_START_BYTES) {

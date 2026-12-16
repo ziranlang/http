@@ -82,3 +82,48 @@ uses the same validation, timeout, transfer limits and reply as `start` and
 `poll`. It waits on the native transport or Android worker. Keep it off the UI
 thread. Web returns `synchronous_io_unavailable` before sending a request,
 because browser fetch needs the event loop to complete.
+
+`http_execute_binary(input, encodeHex, decodeHex)` in `client.c` is the
+synchronous binary counterpart. The `body` is a byte array with values 0-255
+and at most 3,671,016 bytes: the body crosses the wire hex-encoded through the
+bytes module's `encodeHex`, and the shared 8 MiB JSON wire cap leaves room for
+URL, headers and syntax. POST, PUT, PATCH, DELETE and OPTIONS carry the byte
+body; GET and HEAD require it empty. The same URL, header and
+transport-owned-header rules apply, and `maxBytes` bounds the response at up
+to 32 MiB plus 16 bytes. A done result carries `status`, the raw `bytes` array
+(decoded with the bytes module's `decodeHex`) and `headers`; there is no
+entity-tag shortcut, and the HTTP reason phrase is not transported. Native
+libcurl drains its multi handle and Android waits on its worker, so the call
+blocks until the transfer finishes; keep it off the UI thread. Web returns
+`synchronous_io_unavailable` before any network I/O, with no hidden fallback.
+
+The public `executeBinary(request)` export in `text.c` supplies the shared hex
+codecs to this C99 implementation. It accepts the same byte-array request and
+returns the same result. All public functions are registered C99 exports with
+generated declarations; `text.ts` reexports them for existing source imports.
+
+`multipart.h` provides a host-independent multipart byte writer. Initialize a
+`ZxMultipart` to zero, call `zx_multipart_begin` for each part, add optional
+headers with `zx_multipart_header`, then write the opaque payload with
+`zx_multipart_body`. Finish with `zx_multipart_end`, check `failed`, and free
+`data`. The caller supplies valid UTF-8 header fields and a boundary token;
+parameter quoting escapes CR, LF and double quotes. Allocation growth checks
+size overflow. Filename selection, file reads, upstream tuple forms and error
+classes belong to the consumer.
+
+This work reuses `bytes/ziran_bytes.h` for hex transport. Before implementing
+multipart formatting, we compared the existing byte, URI and HTTP modules with
+[curl MIME](https://github.com/curl/curl/blob/master/lib/mime.c), under the
+[curl license](https://curl.se/docs/copyright.html), and pinned
+[urllib3 2.3.0 fields](https://github.com/urllib3/urllib3/blob/2.3.0/src/urllib3/fields.py)
+and [filepost](https://github.com/urllib3/urllib3/blob/2.3.0/src/urllib3/filepost.py),
+under MIT. Curl MIME depends on curl internals and host callbacks. The small
+portable writer is new BSD-3-Clause code; urllib3 supplies reference bytes, with
+no third-party source copied. Libcurl remains native I/O only.
+
+In the SDK checkout, `tests/coverage/requests/multipart.c` and `multipart.py`
+compare the writer's exact binary and UTF-8 output against that pinned urllib3.
+Six-frontend HTTP examples exercise validation; successful request and response
+byte comparisons are separate loopback tests. Browser synchronous execution
+remains unavailable, and Android Java compilation alone does not establish
+device behavior.

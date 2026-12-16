@@ -15,18 +15,19 @@ int zx_http_request_with_url(ZxRuntime *r, ZxValue input, ZxHttpRequest *q,
     return 0;
   }
   ZxValue v = http_field(r, parsed, "value");
-  char *op = http_text(r, http_field(r, v, "op"), 10);
+  char *op = http_text(r, http_field(r, v, "op"), HTTP_OP_LIMIT);
   if (!op) {
     return 0;
   }
-  q->op = !strcmp(op, "start")        ? HTTP_START
-          : !strcmp(op, "startBytes") ? HTTP_START_BYTES
-          : !strcmp(op, "caBundle")   ? HTTP_CA_BUNDLE
-          : !strcmp(op, "execute")    ? HTTP_EXECUTE
-          : !strcmp(op, "poll")       ? HTTP_POLL
-          : !strcmp(op, "cancel")     ? HTTP_CANCEL
-          : !strcmp(op, "readBytes")  ? HTTP_READ_BYTES
-                                      : 0;
+  q->op = !strcmp(op, "start")           ? HTTP_START
+          : !strcmp(op, "startBytes")    ? HTTP_START_BYTES
+          : !strcmp(op, "caBundle")      ? HTTP_CA_BUNDLE
+          : !strcmp(op, "execute")       ? HTTP_EXECUTE
+          : !strcmp(op, "executeBinary") ? HTTP_EXECUTE_BINARY
+          : !strcmp(op, "poll")          ? HTTP_POLL
+          : !strcmp(op, "cancel")        ? HTTP_CANCEL
+          : !strcmp(op, "readBytes")     ? HTTP_READ_BYTES
+                                         : 0;
   free(op);
   if (q->op == HTTP_CA_BUNDLE) {
     return 1;
@@ -34,7 +35,8 @@ int zx_http_request_with_url(ZxRuntime *r, ZxValue input, ZxHttpRequest *q,
   if (!q->op) {
     return 0;
   }
-  if (q->op != HTTP_START && q->op != HTTP_START_BYTES && q->op != HTTP_EXECUTE) {
+  if (q->op != HTTP_START && q->op != HTTP_START_BYTES && q->op != HTTP_EXECUTE &&
+      q->op != HTTP_EXECUTE_BINARY) {
     ZxValue id = http_field(r, v, "id");
     if (!http_integer(id, 1, 2147483647)) {
       return 0;
@@ -150,6 +152,19 @@ ZxValue zx_http_text_result(ZxRuntime *r, long status, const char *body, size_t 
   return zx_json_stringify(r, zx_object(r, keys, values, count));
 }
 
+/* Response bytes cross the wire as lowercase hex pairs from the shared
+   bytes primitives. */
+static ZxValue hex_text(ZxRuntime *r, const char *bytes, size_t length) {
+  char *encoded = malloc(length * 2 + 1);
+  if (!encoded) {
+    zx_error("out of memory");
+  }
+  zx_hex_encode((const uint8_t *)bytes, encoded, length);
+  ZxValue text = zx_utf8_bytes(r, encoded, length * 2);
+  free(encoded);
+  return text;
+}
+
 ZxValue zx_http_bytes_ready(ZxRuntime *r, long status, size_t length) {
   ZxValue keys[] = {zx_utf8(r, "state"), zx_utf8(r, "status"), zx_utf8(r, "length")};
   ZxValue values[] = {zx_utf8(r, "bytes"), zx_number(status), zx_number(length)};
@@ -157,22 +172,30 @@ ZxValue zx_http_bytes_ready(ZxRuntime *r, long status, size_t length) {
 }
 
 ZxValue zx_http_bytes_part(ZxRuntime *r, const char *bytes, size_t length, int last) {
-  static const char hex[] = "0123456789abcdef";
   if (length > HTTP_BYTES_PART) {
     return zx_http_error(r, "protocol");
   }
-  char *encoded = malloc(length * 2 + 1);
-  if (!encoded) {
-    zx_error("out of memory");
-  }
-  for (size_t i = 0; i < length; i++) {
-    unsigned char byte = (unsigned char)bytes[i];
-    encoded[i * 2] = hex[byte >> 4];
-    encoded[i * 2 + 1] = hex[byte & 15];
-  }
-  ZxValue body = zx_utf8_bytes(r, encoded, length * 2);
-  free(encoded);
+  ZxValue body = hex_text(r, bytes, length);
   ZxValue keys[] = {zx_utf8(r, "state"), zx_utf8(r, "body"), zx_utf8(r, "last")};
   ZxValue values[] = {zx_utf8(r, "chunk"), body, zx_boolean(last)};
   return zx_json_stringify(r, zx_object(r, keys, values, 3));
+}
+
+/* Synchronous binary replies hex-encode the whole response body once. */
+ZxValue zx_http_binary_result(ZxRuntime *r, long status, const char *body, size_t n,
+                              ZxValue headers) {
+  if (status < 200 || status > 599) {
+    return zx_http_error(r, "network");
+  }
+  if (n > HTTP_BYTES_LIMIT) {
+    return zx_http_error(r, "size");
+  }
+  if (headers.type != ZX_ARRAY) {
+    return zx_http_error(r, "protocol");
+  }
+  ZxValue text = hex_text(r, body, n);
+  ZxValue keys[] = {zx_utf8(r, "state"), zx_utf8(r, "status"), zx_utf8(r, "body"),
+                    zx_utf8(r, "headers")};
+  ZxValue values[] = {zx_utf8(r, "done"), zx_number(status), text, headers};
+  return zx_json_stringify(r, zx_object(r, keys, values, 4));
 }

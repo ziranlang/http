@@ -86,6 +86,35 @@ public final class Http {
             complete(t, result);
         }
     }
+    private synchronized void completeBinary(
+        Transfer t, int status, byte[] bytes, JSONArray headers) throws JSONException {
+        if (t.result == null) {
+            char[] encoded = new char[bytes.length * 2];
+            for (int i = 0; i < bytes.length; i++) {
+                int value = bytes[i] & 255;
+                encoded[i * 2] = HEX.charAt(value >>> 4);
+                encoded[i * 2 + 1] = HEX.charAt(value & 15);
+            }
+            JSONObject result = state("done")
+                                    .put("status", status)
+                                    .put("body", new String(encoded))
+                                    .put("headers", headers);
+            complete(t, result);
+        }
+    }
+    private static byte[] decodeHex(String hex) {
+        if (hex.length() > 2 * 3670016 || hex.length() % 2 != 0)
+            throw new IllegalArgumentException("body");
+        byte[] out = new byte[hex.length() / 2];
+        for (int i = 0; i < out.length; i++) {
+            int high = Character.digit(hex.charAt(2 * i), 16);
+            int low = Character.digit(hex.charAt(2 * i + 1), 16);
+            if (high < 0 || low < 0)
+                throw new IllegalArgumentException("body");
+            out[i] = (byte) (high * 16 + low);
+        }
+        return out;
+    }
     private String readBytes(int id, Transfer t) throws JSONException {
         if (!t.ready)
             return error("not_ready").toString();
@@ -120,7 +149,8 @@ public final class Http {
         try {
             JSONObject q = new JSONObject(request);
             String op = q.getString("op");
-            if (op.equals("start") || op.equals("startBytes") || op.equals("execute")) {
+            if (op.equals("start") || op.equals("startBytes") || op.equals("execute")
+                || op.equals("executeBinary")) {
                 int requested = op.equals("startBytes") ? q.getInt("maxBytes") : 0;
                 int reserved = 0;
                 for (Transfer active : transfers.values())
@@ -143,7 +173,7 @@ public final class Http {
                     transfers.remove(id);
                     return error("capacity").toString();
                 }
-                if (op.equals("execute")) {
+                if (op.equals("execute") || op.equals("executeBinary")) {
                     try {
                         while (t.result == null) {
                             wait();
@@ -197,6 +227,7 @@ public final class Http {
             connection.setReadTimeout(q.getInt("timeout"));
             connection.setUseCaches(false);
             String method = q.getString("method");
+            String op = q.getString("op");
             connection.setRequestMethod(method);
             JSONArray headers = q.getJSONArray("headers");
             for (int i = 0; i < headers.length(); i++) {
@@ -205,13 +236,19 @@ public final class Http {
                     h.getString("name"), h.getString("value"));
             }
             if (!method.equals("GET") && !method.equals("HEAD")) {
-                ByteBuffer encoded =
-                    StandardCharsets.UTF_8.newEncoder()
-                        .onMalformedInput(CodingErrorAction.REPLACE)
-                        .replaceWith(new byte[] {(byte) 0xef, (byte) 0xbf, (byte) 0xbd})
-                        .encode(CharBuffer.wrap(q.getString("body")));
-                byte[] body = new byte[encoded.remaining()];
-                encoded.get(body);
+                byte[] body;
+                if (op.equals("executeBinary"))
+                    body = decodeHex(q.getString("body"));
+                else {
+                    ByteBuffer encoded =
+                        StandardCharsets.UTF_8.newEncoder()
+                            .onMalformedInput(CodingErrorAction.REPLACE)
+                            .replaceWith(
+                                new byte[] {(byte) 0xef, (byte) 0xbf, (byte) 0xbd})
+                            .encode(CharBuffer.wrap(q.getString("body")));
+                    body = new byte[encoded.remaining()];
+                    encoded.get(body);
+                }
                 connection.setDoOutput(true);
                 connection.setFixedLengthStreamingMode(body.length);
                 try (OutputStream output = connection.getOutputStream()) {
@@ -245,6 +282,10 @@ public final class Http {
                 completeBytes(t, status, received);
                 return;
             }
+            if (op.equals("executeBinary")) {
+                completeBinary(t, status, received, responseHeaders(connection));
+                return;
+            }
             String text;
             try {
                 text = StandardCharsets.UTF_8.newDecoder()
@@ -257,19 +298,7 @@ public final class Http {
                 return;
             }
             JSONObject done = state("done").put("status", status).put("body", text);
-            JSONArray responseHeaders = new JSONArray();
-            for (int i = 0;; i++) {
-                String name = connection.getHeaderFieldKey(i);
-                String value = connection.getHeaderField(i);
-                if (name == null && value == null) {
-                    break;
-                }
-                // Skip the status line. Indexed access keeps repeated fields.
-                if (name != null && value != null) {
-                    responseHeaders.put(
-                        new JSONObject().put("name", name).put("value", value));
-                }
-            }
+            JSONArray responseHeaders = responseHeaders(connection);
             done.put("headers", responseHeaders);
             String etag = connection.getHeaderField("ETag");
             if (entityTag(etag))
@@ -304,5 +333,22 @@ public final class Http {
                 return false;
         }
         return true;
+    }
+
+    private static JSONArray responseHeaders(HttpURLConnection connection)
+        throws JSONException {
+        JSONArray headers = new JSONArray();
+        for (int i = 0;; i++) {
+            String name = connection.getHeaderFieldKey(i);
+            String value = connection.getHeaderField(i);
+            if (name == null && value == null) {
+                break;
+            }
+            // Skip the status line. Indexed access keeps repeated fields.
+            if (name != null && value != null) {
+                headers.put(new JSONObject().put("name", name).put("value", value));
+            }
+        }
+        return headers;
     }
 }

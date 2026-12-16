@@ -57,8 +57,9 @@ static zx_value chunk(zx_value body, zx_value last, zx_value decode_hex) {
   return object;
 }
 
-/* A decoder is supplied only for the binary API. */
-static zx_value invoke(zx_value request, zx_value decode_hex) {
+/* Reply modes: 0 decodes text transfers, 1 the byte stream, 2 one binary
+   execute reply carrying the raw body as hex. */
+static zx_value invoke(zx_value request, zx_value decode_hex, int mode) {
   zx_value wire = zxv_json_stringify(request);
   zx_value response = zxv_call1(zxv_service("http"), wire);
   if (zxv_equal(response, zxv_undefined())) {
@@ -87,9 +88,36 @@ static zx_value invoke(zx_value request, zx_value decode_hex) {
       return failure(error);
     }
   }
-  int binary = !zxv_equal(decode_hex, zxv_undefined());
+  int binary = mode != 0;
   zx_value status = field(reply, "status");
   zx_value body = field(reply, "body");
+  if (mode == 2 && zxv_equal(state, zxv_string("done")) && integer(status, 200, 599) &&
+      zxv_is_string(body)) {
+    zx_value headers = field(reply, "headers");
+    if (!zxv_is_array(headers)) {
+      return failure(zxv_string("protocol"));
+    }
+    for (size_t i = 0; i < zxv_length(headers); i++) {
+      zx_value header = zxv_get(headers, zxv_number(i));
+      if (!zxv_is_string(field(header, "name")) ||
+          !zxv_is_string(field(header, "value"))) {
+        return failure(zxv_string("protocol"));
+      }
+    }
+    double encoded = zxv_length(body);
+    if (fmod(encoded, 2) != 0 || encoded > HTTP_BYTES_LIMIT * 2) {
+      return failure(zxv_string("protocol"));
+    }
+    zx_value bytes = zxv_call1(decode_hex, body);
+    if (!zxv_is_array(bytes) || zxv_length(bytes) != encoded / 2) {
+      return failure(zxv_string("protocol"));
+    }
+    zx_value object = result(state);
+    set(object, "status", status);
+    set(object, "bytes", bytes);
+    set(object, "headers", headers);
+    return object;
+  }
   if (!binary && zxv_equal(state, zxv_string("done")) && integer(status, 200, 599) &&
       zxv_is_string(body)) {
     zx_value headers = field(reply, "headers");
@@ -192,17 +220,17 @@ static zx_value start_transfer(zx_value input, zx_value byte_length,
   set(request, "body", body);
   set(request, "timeout", timeout);
   set(request, "maxBytes", max);
-  return invoke(request, decode_hex);
+  return invoke(request, decode_hex, binary ? 1 : 0);
 }
 
-static zx_value ticket(zx_value id, const char *op, zx_value decode_hex) {
+static zx_value ticket(zx_value id, const char *op, zx_value decode_hex, int mode) {
   if (!integer(id, 1, 2147483647)) {
     return failure(zxv_string("request"));
   }
   zx_value request = zxv_object();
   set(request, "op", zxv_string(op));
   set(request, "id", id);
-  return invoke(request, decode_hex);
+  return invoke(request, decode_hex, mode);
 }
 
 zx_value http_start(zx_value input, zx_value byte_length) {
@@ -213,12 +241,43 @@ zx_value http_execute(zx_value input, zx_value byte_length) {
   return start_transfer(input, byte_length, zxv_undefined(), "execute");
 }
 
+zx_value http_execute_binary(zx_value input, zx_value encode_hex, zx_value decode_hex) {
+  zx_value url = field(input, "url");
+  zx_value method = field(input, "method");
+  zx_value headers = field(input, "headers");
+  zx_value body = field(input, "body");
+  zx_value timeout = field(input, "timeout");
+  zx_value max = field(input, "maxBytes");
+  char address[HTTP_URL_LIMIT + 1], verb[HTTP_METHOD_LIMIT + 1];
+  if (!integer(timeout, 1, HTTP_TIMEOUT_LIMIT) || !integer(max, 1, HTTP_BYTES_LIMIT) ||
+      !zxv_is_array(body) || zxv_length(body) > HTTP_EXECUTE_BODY_LIMIT ||
+      !ascii(url, address, HTTP_URL_LIMIT) || !http_valid_url(address, 0) ||
+      !ascii(method, verb, HTTP_METHOD_LIMIT) ||
+      !http_valid_method(verb, 0, (size_t)zxv_length(body)) ||
+      !valid_headers(headers)) {
+    return failure(zxv_string("request"));
+  }
+  zx_value encoded = zxv_call1(encode_hex, body);
+  if (!zxv_is_string(encoded) || zxv_length(encoded) != zxv_length(body) * 2) {
+    return failure(zxv_string("request"));
+  }
+  zx_value request = zxv_object();
+  set(request, "op", zxv_string("executeBinary"));
+  set(request, "url", url);
+  set(request, "method", method);
+  set(request, "headers", headers);
+  set(request, "body", encoded);
+  set(request, "timeout", timeout);
+  set(request, "maxBytes", max);
+  return invoke(request, decode_hex, 2);
+}
+
 zx_value http_poll(zx_value id) {
-  return ticket(id, "poll", zxv_undefined());
+  return ticket(id, "poll", zxv_undefined(), 0);
 }
 
 zx_value http_cancel(zx_value id) {
-  return ticket(id, "cancel", zxv_undefined());
+  return ticket(id, "cancel", zxv_undefined(), 0);
 }
 
 zx_value http_start_bytes(zx_value input, zx_value decode_hex) {
@@ -226,11 +285,11 @@ zx_value http_start_bytes(zx_value input, zx_value decode_hex) {
 }
 
 zx_value http_poll_bytes(zx_value id, zx_value decode_hex) {
-  return ticket(id, "poll", decode_hex);
+  return ticket(id, "poll", decode_hex, 1);
 }
 
 zx_value http_read_bytes(zx_value id, zx_value decode_hex) {
-  return ticket(id, "readBytes", decode_hex);
+  return ticket(id, "readBytes", decode_hex, 1);
 }
 
 /* Only file-backed trust stores have a filesystem path. */

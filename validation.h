@@ -7,6 +7,7 @@
 /* The portable client and each transport validate the same wire fields. */
 enum {
   HTTP_URL_LIMIT = 8192,
+  HTTP_OP_LIMIT = 16,
   HTTP_METHOD_LIMIT = 7,
   HTTP_HEADER_LIMIT = 32,
   HTTP_NAME_LIMIT = 128,
@@ -15,7 +16,10 @@ enum {
   HTTP_TIMEOUT_LIMIT = 120000,
   HTTP_TEXT_LIMIT = 5242880,
   HTTP_BYTES_LIMIT = 33554448,
-  HTTP_BYTES_PART = 32768
+  HTTP_BYTES_PART = 32768,
+  /* Synchronous binary requests hex-encode the body into the shared 8 MiB
+     wire JSON cap. 3.5 MiB decoded leaves room for URL, headers and syntax. */
+  HTTP_EXECUTE_BODY_LIMIT = 3670016
 };
 
 /* The browser provider also checks the authority using the browser URL parser. */
