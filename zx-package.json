@@ -7,6 +7,10 @@
     "text": {
       "source": "text.c",
       "kind": "library"
+    },
+    "mime": {
+      "source": "mime.c",
+      "kind": "library"
     }
   },
   "dependencies": {
@@ -21,12 +25,14 @@
       "protocol.h",
       "multipart.h",
       "request.h",
-      "validation.h"
+      "validation.h",
+      "mime.h"
     ]
   },
   "assets": [
     "LICENSE",
     "audit/README.md",
-    "audit/report.json"
+    "audit/report.json",
+    "MIME.md"
   ]
 }
