@@ -194,6 +194,9 @@ static ZxValue poll(ZxRuntime *r, Transfer *transfer) {
 }
 
 static ZxValue dispatch(ZxRuntime *r, ZxHttpRequest *request) {
+  if (request->op == HTTP_CA_BUNDLE) {
+    return zx_http_error(r, "no_bundle");
+  }
   /* Fetch completion needs the event loop. Reject before starting any I/O. */
   if (request->op == HTTP_EXECUTE) {
     return zx_http_error(r, "synchronous_io_unavailable");

@@ -232,3 +232,15 @@ zx_value http_poll_bytes(zx_value id, zx_value decode_hex) {
 zx_value http_read_bytes(zx_value id, zx_value decode_hex) {
   return ticket(id, "readBytes", decode_hex);
 }
+
+/* Only file-backed trust stores have a filesystem path. */
+zx_value http_ca_bundle(void) {
+  zx_value reply = zxv_call1(zxv_service("http"), zxv_string("{\"op\":\"caBundle\"}"));
+  if (zxv_is_string(reply)) {
+    zx_value path = field(zxv_json_parse_safe(reply), "value");
+    if (zxv_is_string(path)) {
+      return path;
+    }
+  }
+  return zxv_undefined();
+}

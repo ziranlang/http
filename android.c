@@ -4,6 +4,9 @@
 static ZxValue call(ZxRuntime *r, void *state, ZxValue request) {
   ZxHttpRequest q = {0};
   int valid = zx_http_request(r, request, &q);
+  if (valid && q.op == HTTP_CA_BUNDLE) {
+    return zx_http_error(r, "no_bundle");
+  }
   zx_http_request_free(&q);
   if (!valid) {
     return zx_http_error(r, "request");

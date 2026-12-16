@@ -19,3 +19,5 @@ export function http_start_bytes(request: unknown, decodeHex: DecodeHex): unknow
 export function http_poll_bytes(id: number, decodeHex: DecodeHex): unknown;
 
 export function http_read_bytes(id: number, decodeHex: DecodeHex): unknown;
+
+export function http_ca_bundle(): string | undefined;

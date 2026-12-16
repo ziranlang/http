@@ -21,12 +21,16 @@ int zx_http_request_with_url(ZxRuntime *r, ZxValue input, ZxHttpRequest *q,
   }
   q->op = !strcmp(op, "start")        ? HTTP_START
           : !strcmp(op, "startBytes") ? HTTP_START_BYTES
+          : !strcmp(op, "caBundle")   ? HTTP_CA_BUNDLE
           : !strcmp(op, "execute")    ? HTTP_EXECUTE
           : !strcmp(op, "poll")       ? HTTP_POLL
           : !strcmp(op, "cancel")     ? HTTP_CANCEL
           : !strcmp(op, "readBytes")  ? HTTP_READ_BYTES
                                       : 0;
   free(op);
+  if (q->op == HTTP_CA_BUNDLE) {
+    return 1;
+  }
   if (!q->op) {
     return 0;
   }
