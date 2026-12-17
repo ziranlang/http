@@ -20,10 +20,10 @@ export function http_poll(id: number): unknown;
 
 export function http_cancel(id: number): unknown;
 
-export function http_start_bytes(request: unknown, decodeHex: DecodeHex): unknown;
+export function http_start_bytes(request: unknown): unknown;
 
-export function http_poll_bytes(id: number, decodeHex: DecodeHex): unknown;
+export function http_poll_bytes(id: number): unknown;
 
-export function http_read_bytes(id: number, decodeHex: DecodeHex): unknown;
+export function http_read_bytes(id: number): unknown;
 
 export function http_ca_bundle(): string | undefined;

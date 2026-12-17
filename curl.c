@@ -191,6 +191,46 @@ failed:
 #undef SET
 }
 
+static Transfer *find(Http *h, int id) {
+  for (int i = 0; i < HTTP_CAPACITY; i++) {
+    if (h->transfers[i].id == id) {
+      return &h->transfers[i];
+    }
+  }
+  return NULL;
+}
+
+static ZxValue read_part(ZxRuntime *r, Http *h, Transfer *t, int values) {
+  if (!t->ready) {
+    ZxValue error = zx_http_error(r, "not_ready");
+    return values ? zx_http_value(r, error) : error;
+  }
+  size_t available = t->length - t->cursor;
+  size_t size = available < HTTP_BYTES_PART ? available : HTTP_BYTES_PART;
+  int last = size == available;
+  const char *part = size ? t->body + t->cursor : "";
+  ZxValue reply = values ? zx_http_bytes_part_value(r, part, size, last)
+                         : zx_http_bytes_part(r, part, size, last);
+  t->cursor += size;
+  if (last) {
+    clear(h, t);
+  }
+  return reply;
+}
+
+static ZxValue call_values(ZxRuntime *r, void *state, ZxValue request) {
+  Http *h = state;
+  ZxHttpRequest q = {0};
+  int valid = zx_http_request(r, request, &q) && q.op == HTTP_READ_BYTES;
+  int id = q.id;
+  zx_http_request_free(&q);
+  if (!valid) {
+    return zx_http_value(r, zx_http_error(r, "request"));
+  }
+  Transfer *t = find(h, id);
+  return t ? read_part(r, h, t, 1) : zx_http_value(r, zx_http_error(r, "unknown"));
+}
+
 static ZxValue call(ZxRuntime *r, void *state, ZxValue request) {
   Http *h = state;
   ZxHttpRequest q = {0};
@@ -224,12 +264,7 @@ static ZxValue call(ZxRuntime *r, void *state, ZxValue request) {
     q.op = HTTP_EXECUTE;
     q.id = wait_id;
   }
-  Transfer *t = NULL;
-  for (int i = 0; i < HTTP_CAPACITY; i++) {
-    if (h->transfers[i].id == q.id) {
-      t = &h->transfers[i];
-    }
-  }
+  Transfer *t = find(h, q.id);
   if (!t) {
     return zx_http_error(r, "unknown");
   }
@@ -238,19 +273,7 @@ static ZxValue call(ZxRuntime *r, void *state, ZxValue request) {
     return zx_utf8(r, "{\"state\":\"cancelled\"}");
   }
   if (q.op == HTTP_READ_BYTES) {
-    if (!t->ready) {
-      return zx_http_error(r, "not_ready");
-    }
-    size_t available = t->length - t->cursor;
-    size_t size = available < HTTP_BYTES_PART ? available : HTTP_BYTES_PART;
-    int last = size == available;
-    const char *part = size ? t->body + t->cursor : "";
-    ZxValue reply = zx_http_bytes_part(r, part, size, last);
-    t->cursor += size;
-    if (last) {
-      clear(h, t);
-    }
-    return reply;
+    return read_part(r, h, t, 0);
   }
   /* Drain completions for all handles, even while a synchronous caller
      waits for one. Ordinary poll remains nonblocking. */
@@ -326,4 +349,5 @@ void zx_http_prepare(ZxRuntime *r, void *platform) {
     zx_error("cannot initialize HTTP");
   }
   zx_register_service(r, "http", call, h, dispose);
+  zx_register_value_service(r, "http", call_values, h, NULL);
 }

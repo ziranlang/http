@@ -199,3 +199,76 @@ ZxValue zx_http_binary_result(ZxRuntime *r, long status, const char *body, size_
   ZxValue values[] = {zx_utf8(r, "done"), zx_number(status), text, headers};
   return zx_json_stringify(r, zx_object(r, keys, values, 4));
 }
+
+ZxValue zx_http_value(ZxRuntime *r, ZxValue reply) {
+  ZxValue parsed = zx_json_parse(r, reply, 1);
+  return zx_truth(http_field(r, parsed, "ok")) ? http_field(r, parsed, "value")
+                                               : zx_void();
+}
+
+static ZxValue byte_array(ZxRuntime *r, const unsigned char *bytes, size_t length) {
+  ZxValue *items = malloc((length ? length : 1) * sizeof *items);
+  if (!items) {
+    zx_error("out of memory");
+  }
+  for (size_t i = 0; i < length; i++) {
+    items[i] = zx_number(bytes[i]);
+  }
+  ZxValue array = zx_array(r, items, length);
+  free(items);
+  return array;
+}
+
+static ZxValue part_value(ZxRuntime *r, ZxValue bytes, int last) {
+  ZxValue keys[] = {zx_utf8(r, "state"), zx_utf8(r, "bytes"), zx_utf8(r, "last")};
+  ZxValue values[] = {zx_utf8(r, "chunk"), bytes, zx_boolean(last)};
+  return zx_object(r, keys, values, 3);
+}
+
+ZxValue zx_http_bytes_part_value(ZxRuntime *r, const char *bytes, size_t length,
+                                 int last) {
+  if (length > HTTP_BYTES_PART) {
+    return zx_http_value(r, zx_http_error(r, "protocol"));
+  }
+  return part_value(r, byte_array(r, (const unsigned char *)bytes, length), last);
+}
+
+static int named_state(ZxValue state, const char *name) {
+  size_t length = strlen(name);
+  if (state.type != ZX_STRING || state.heap->length != length) {
+    return 0;
+  }
+  for (size_t i = 0; i < length; i++) {
+    if (state.heap->text[i] != (unsigned char)name[i]) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
+ZxValue zx_http_hex_part_value(ZxRuntime *r, ZxValue reply) {
+  if (reply.type != ZX_STRING) {
+    return zx_void();
+  }
+  ZxValue value = zx_http_value(r, reply);
+  ZxValue state = http_field(r, value, "state");
+  ZxValue body = http_field(r, value, "body");
+  ZxValue last = http_field(r, value, "last");
+  if (!named_state(state, "chunk") || body.type != ZX_STRING ||
+      last.type != ZX_BOOLEAN) {
+    return value;
+  }
+  size_t units = body.heap->length;
+  if (units % 2 || units / 2 > HTTP_BYTES_PART) {
+    return zx_http_value(r, zx_http_error(r, "protocol"));
+  }
+  unsigned char *bytes = malloc(units / 2 + 1);
+  if (!bytes) {
+    zx_error("out of memory");
+  }
+  ZxValue result = zx_hex_decode(body.heap->text, bytes, units / 2)
+                       ? part_value(r, byte_array(r, bytes, units / 2), zx_truth(last))
+                       : zx_http_value(r, zx_http_error(r, "protocol"));
+  free(bytes);
+  return result;
+}

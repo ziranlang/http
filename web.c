@@ -160,15 +160,17 @@ static ZxValue start(ZxRuntime *r, ZxHttpRequest *q) {
   return state(r, "started", id);
 }
 
-static ZxValue read_bytes(ZxRuntime *r, Transfer *transfer) {
+static ZxValue read_bytes(ZxRuntime *r, Transfer *transfer, int values) {
   if (!transfer->ready) {
-    return zx_http_error(r, "not_ready");
+    ZxValue error = zx_http_error(r, "not_ready");
+    return values ? zx_http_value(r, error) : error;
   }
   size_t remaining = transfer->length - transfer->cursor;
   size_t size = remaining < HTTP_BYTES_PART ? remaining : HTTP_BYTES_PART;
   const char *body = transfer->body ? transfer->body + transfer->cursor : "";
   int last = size == remaining;
-  ZxValue reply = zx_http_bytes_part(r, body, size, last);
+  ZxValue reply = values ? zx_http_bytes_part_value(r, body, size, last)
+                         : zx_http_bytes_part(r, body, size, last);
   transfer->cursor += size;
   if (last) {
     release(transfer);
@@ -236,7 +238,7 @@ static ZxValue dispatch(ZxRuntime *r, ZxHttpRequest *request) {
     return state(r, "cancelled", 0);
   }
   if (request->op == HTTP_READ_BYTES) {
-    return read_bytes(r, transfer);
+    return read_bytes(r, transfer, 0);
   }
   return poll(r, transfer);
 }
@@ -294,6 +296,22 @@ static void call(void *state, ptrdiff_t length, int completion) {
   zx_dispose(&codec);
 }
 
+static ZxValue call_values(ZxRuntime *r, void *state, ZxValue input) {
+  (void)state;
+  ZxHttpRequest request = {0};
+  int valid = !broker.disposed &&
+              zx_http_request_with_url(r, input, &request, zx_http_adapter_url) &&
+              request.op == HTTP_READ_BYTES;
+  int id = request.id;
+  zx_http_request_free(&request);
+  if (!valid) {
+    return zx_http_value(r, zx_http_error(r, "request"));
+  }
+  Transfer *transfer = lookup(id);
+  return transfer ? read_bytes(r, transfer, 1)
+                  : zx_http_value(r, zx_http_error(r, "unknown"));
+}
+
 static void dispose(void *state) {
   (void)state;
   broker.disposed = 1;
@@ -318,4 +336,5 @@ void zx_http_web_register(ZxRuntime *r, void *host) {
   (void)host;
   zx_http_adapter_init();
   zx_web_register_async_service("http", call, dispose, &broker);
+  zx_web_register_value_service("http", call_values, &broker, NULL);
 }

@@ -16,15 +16,15 @@ static zx_value cancel(zx_value id) {
 }
 
 static zx_value start_bytes(zx_value request) {
-  return zxv_call2(start_bytes_fn, request, decode_hex);
+  return zxv_call1(start_bytes_fn, request);
 }
 
 static zx_value poll_bytes(zx_value id) {
-  return zxv_call2(poll_bytes_fn, id, decode_hex);
+  return zxv_call1(poll_bytes_fn, id);
 }
 
 static zx_value read_bytes(zx_value id) {
-  return zxv_call2(read_bytes_fn, id, decode_hex);
+  return zxv_call1(read_bytes_fn, id);
 }
 
 static zx_value execute_binary(zx_value request) {
