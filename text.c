@@ -42,6 +42,56 @@ static void zx_module_init(void) {
   byte_length = zxv_import("ziran/text/utf8.c", "byteLength");
   encode_hex = zxv_import("ziran/bytes/bytes.c", "zx_bytes_encode_hex");
   decode_hex = zxv_import("ziran/bytes/bytes.c", "zx_bytes_decode_hex");
+  /* The module's public types, declared beside the exports and compiled
+     into the image's descriptor table. */
+  zxv_type_source(
+      "export interface Header {\n"
+      "  name: string;\n"
+      "  value: string;\n"
+      "}\n"
+      "\n"
+      "export interface BinaryRequest {\n"
+      "  url: string;\n"
+      "  headers: Header[];\n"
+      "  timeout: number;\n"
+      "  maxBytes: number;\n"
+      "}\n"
+      "\n"
+      "export interface Request extends BinaryRequest {\n"
+      "  method: \"GET\" | \"POST\" | \"PUT\" | \"PATCH\" | \"DELETE\" | \"HEAD\" | \"OPTIONS\";\n"
+      "  body: string;\n"
+      "}\n"
+      "\n"
+      "export interface ExecuteBinaryRequest extends BinaryRequest {\n"
+      "  method: Request[\"method\"];\n"
+      "  body: number[];\n"
+      "}\n"
+      "\n"
+      "export type TransferResult =\n"
+      "  | { state: \"started\"; id: number }\n"
+      "  | { state: \"pending\" }\n"
+      "  | { state: \"cancelled\" }\n"
+      "  | { state: \"error\"; error: string };\n"
+      "\n"
+      "export type Result =\n"
+      "  | TransferResult\n"
+      "  | { state: \"done\"; status: number; body: string; etag: string; headers: Header[] };\n"
+      "\n"
+      "export type BinaryResult =\n"
+      "  | TransferResult\n"
+      "  | { state: \"bytes\"; status: number; length: number }\n"
+      "  | { state: \"chunk\"; bytes: number[]; last: boolean };\n"
+      "\n"
+      "export type BinaryExecuteResult =\n"
+      "  | { state: \"done\"; status: number; bytes: number[]; headers: Header[] }\n"
+      "  | TransferResult;\n"
+      "declare function start(request: Request): Result;\n"
+      "declare function poll(id: number): Result;\n"
+      "declare function cancel(id: number): Result;\n"
+      "declare function startBytes(request: BinaryRequest): BinaryResult;\n"
+      "declare function pollBytes(id: number): BinaryResult;\n"
+      "declare function readBytes(id: number): BinaryResult;\n"
+      "declare function executeBinary(request: ExecuteBinaryRequest): BinaryExecuteResult;");
   zxv_export("start", zxv_callback(start));
   zxv_export("poll", zxv_callback(poll));
   zxv_export("cancel", zxv_callback(cancel));

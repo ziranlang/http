@@ -1,14 +1,61 @@
 // Generated from the ZX01 image descriptor table.
-export declare function executeBinary(...args: any[]): any;
+export interface ExecuteBinaryRequest {
+  url: string;
+  headers: Header[];
+  timeout: number;
+  maxBytes: number;
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+  body: number[];
+}
 
-export declare function readBytes(...args: any[]): any;
+export interface Header {
+  name: string;
+  value: string;
+}
 
-export declare function pollBytes(...args: any[]): any;
+export type BinaryExecuteResult =
+  | { state: "done"; status: number; bytes: number[]; headers: Header[] }
+  | TransferResult;
+export type TransferResult =
+  | { state: "started"; id: number }
+  | { state: "pending" }
+  | { state: "cancelled" }
+  | { state: "error"; error: string };
+export type BinaryResult =
+  | TransferResult
+  | { state: "bytes"; status: number; length: number }
+  | { state: "chunk"; bytes: number[]; last: boolean };
 
-export declare function startBytes(...args: any[]): any;
+export interface BinaryRequest {
+  url: string;
+  headers: Header[];
+  timeout: number;
+  maxBytes: number;
+}
 
-export declare function cancel(...args: any[]): any;
+export type Result =
+  | TransferResult
+  | { state: "done"; status: number; body: string; etag: string; headers: Header[] };
 
-export declare function poll(...args: any[]): any;
+export interface Request {
+  url: string;
+  headers: Header[];
+  timeout: number;
+  maxBytes: number;
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+  body: string;
+}
 
-export declare function start(...args: any[]): any;
+export declare function executeBinary(arg0: ExecuteBinaryRequest): BinaryExecuteResult;
+
+export declare function readBytes(arg0: number): BinaryResult;
+
+export declare function pollBytes(arg0: number): BinaryResult;
+
+export declare function startBytes(arg0: BinaryRequest): BinaryResult;
+
+export declare function cancel(arg0: number): Result;
+
+export declare function poll(arg0: number): Result;
+
+export declare function start(arg0: Request): Result;
