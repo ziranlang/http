@@ -1,30 +1,8 @@
 // Generated from the ZX01 image descriptor table.
-export interface ExecuteBinaryRequest {
-  url: string;
-  headers: Header[];
-  timeout: number;
-  maxBytes: number;
-  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
-  body: number[];
-}
-
 export interface Header {
   name: string;
   value: string;
 }
-
-export type BinaryExecuteResult =
-  | { state: "done"; status: number; bytes: number[]; headers: Header[] }
-  | TransferResult;
-export type TransferResult =
-  | { state: "started"; id: number }
-  | { state: "pending" }
-  | { state: "cancelled" }
-  | { state: "error"; error: string };
-export type BinaryResult =
-  | TransferResult
-  | { state: "bytes"; status: number; length: number }
-  | { state: "chunk"; bytes: number[]; last: boolean };
 
 export interface BinaryRequest {
   url: string;
@@ -32,10 +10,6 @@ export interface BinaryRequest {
   timeout: number;
   maxBytes: number;
 }
-
-export type Result =
-  | TransferResult
-  | { state: "done"; status: number; body: string; etag: string; headers: Header[] };
 
 export interface Request {
   url: string;
@@ -45,6 +19,31 @@ export interface Request {
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
   body: string;
 }
+
+export interface ExecuteBinaryRequest {
+  url: string;
+  headers: Header[];
+  timeout: number;
+  maxBytes: number;
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+  body: number[];
+}
+
+export type TransferResult =
+  | { state: "started"; id: number }
+  | { state: "pending" }
+  | { state: "cancelled" }
+  | { state: "error"; error: string };
+export type Result =
+  | TransferResult
+  | { state: "done"; status: number; body: string; etag: string; headers: Header[] };
+export type BinaryResult =
+  | TransferResult
+  | { state: "bytes"; status: number; length: number }
+  | { state: "chunk"; bytes: number[]; last: boolean };
+export type BinaryExecuteResult =
+  | { state: "done"; status: number; bytes: number[]; headers: Header[] }
+  | TransferResult;
 
 export declare function executeBinary(arg0: ExecuteBinaryRequest): BinaryExecuteResult;
 
