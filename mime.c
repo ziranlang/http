@@ -198,12 +198,5 @@ static Value create_database(void) {
 }
 
 static void zx_module_init(void) {
-  zxv_type_source(
-      "export interface MimeResult { type: string | null; encoding: string | null; }",
-      "export interface MimeDatabase { addType(type: string, extension: string): void; "
-      "addEncoding(extension: string, encoding: string): void; "
-      "addAlias(extension: string, replacement: string): void; "
-      "read(text: string): void; resolve(path: string): MimeResult; "
-      "extensions(type: string): string[]; }");
-  zxv_export("createMimeDatabase", zxv_callback(create_database), "() => MimeDatabase");
+  zxv_export("createMimeDatabase", zxv_callback(create_database));
 }

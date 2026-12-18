@@ -42,14 +42,11 @@ static void zx_module_init(void) {
   byte_length = zxv_import("ziran/text/utf8.c", "byteLength");
   encode_hex = zxv_import("ziran/bytes/bytes.c", "zx_bytes_encode_hex");
   decode_hex = zxv_import("ziran/bytes/bytes.c", "zx_bytes_decode_hex");
-  zxv_types("./text.types.d.ts");
-  zxv_export("start", zxv_callback(start), "(request: Request) => Result");
-  zxv_export("poll", zxv_callback(poll), "(id: number) => Result");
-  zxv_export("cancel", zxv_callback(cancel), "(id: number) => Result");
-  zxv_export("startBytes", zxv_callback(start_bytes),
-             "(request: BinaryRequest) => BinaryResult");
-  zxv_export("pollBytes", zxv_callback(poll_bytes), "(id: number) => BinaryResult");
-  zxv_export("readBytes", zxv_callback(read_bytes), "(id: number) => BinaryResult");
-  zxv_export("executeBinary", zxv_callback(execute_binary),
-             "(request: ExecuteBinaryRequest) => BinaryExecuteResult");
+  zxv_export("start", zxv_callback(start));
+  zxv_export("poll", zxv_callback(poll));
+  zxv_export("cancel", zxv_callback(cancel));
+  zxv_export("startBytes", zxv_callback(start_bytes));
+  zxv_export("pollBytes", zxv_callback(poll_bytes));
+  zxv_export("readBytes", zxv_callback(read_bytes));
+  zxv_export("executeBinary", zxv_callback(execute_binary));
 }
