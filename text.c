@@ -39,9 +39,9 @@ static void zx_module_init(void) {
   poll_bytes_fn = zxv_import("./client.c", "http_poll_bytes");
   read_bytes_fn = zxv_import("./client.c", "http_read_bytes");
   execute_binary_fn = zxv_import("./client.c", "http_execute_binary");
-  byte_length = zxv_import("../text/utf8.c", "byteLength");
-  encode_hex = zxv_import("../bytes/bytes.c", "zx_bytes_encode_hex");
-  decode_hex = zxv_import("../bytes/bytes.c", "zx_bytes_decode_hex");
+  byte_length = zxv_import("ziran/text/utf8.c", "byteLength");
+  encode_hex = zxv_import("ziran/bytes/bytes.c", "zx_bytes_encode_hex");
+  decode_hex = zxv_import("ziran/bytes/bytes.c", "zx_bytes_decode_hex");
   zxv_types("./text.types.d.ts");
   zxv_export("start", zxv_callback(start), "(request: Request) => Result");
   zxv_export("poll", zxv_callback(poll), "(id: number) => Result");
