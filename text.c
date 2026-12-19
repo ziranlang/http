@@ -168,9 +168,9 @@ static void zx_module_init(void) {
   poll_bytes_fn = zxv_import("./client.c", "http_poll_bytes");
   read_bytes_fn = zxv_import("./client.c", "http_read_bytes");
   execute_binary_fn = zxv_import("./client.c", "http_execute_binary");
-  byte_length = zxv_import("ziran/text/utf8.c", "byteLength");
-  encode_hex = zxv_import("ziran/bytes/bytes.c", "zx_bytes_encode_hex");
-  decode_hex = zxv_import("ziran/bytes/bytes.c", "zx_bytes_decode_hex");
+  byte_length = zxv_import("ziran/text/utf8", "byteLength");
+  encode_hex = zxv_import("ziran/bytes/hex", "encodeHex");
+  decode_hex = zxv_import("ziran/bytes/hex", "decodeHex");
   zxv_export("start", zxv_callback(start_entry));
   zxv_export("poll", zxv_callback(poll_entry));
   zxv_export("cancel", zxv_callback(cancel_entry));
