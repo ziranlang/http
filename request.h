@@ -72,6 +72,14 @@ static inline int http_start_fields_with_url(ZxRuntime *r, ZxValue v, ZxHttpRequ
   q->method = http_text(r, http_field(r, v, "method"), HTTP_METHOD_LIMIT);
   ZxValue body = http_field(r, v, "body"), timeout = http_field(r, v, "timeout"),
           max = http_field(r, v, "maxBytes"), headers = http_field(r, v, "headers");
+  ZxValue local = http_field(r, v, "localOnly");
+  if (local.type != ZX_VOID && local.type != ZX_BOOLEAN) {
+    return 0;
+  }
+  q->local_only = zx_truth(local);
+  if (q->local_only && (!q->url || !http_loopback_url(q->url))) {
+    return 0;
+  }
   int binary = q->op == HTTP_START_BYTES;
   int execute_binary = q->op == HTTP_EXECUTE_BINARY;
   size_t wire_body_limit =
@@ -96,7 +104,8 @@ static inline int http_start_fields_with_url(ZxRuntime *r, ZxValue v, ZxHttpRequ
       return 0;
     }
   }
-  if (!http_valid_method(q->method, binary, q->body_length)) {
+  if (execute_binary ? !http_valid_execute_method(q->method, q->body_length)
+                     : !http_valid_method(q->method, binary, q->body_length)) {
     return 0;
   }
   q->timeout = (long)timeout.number;

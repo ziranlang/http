@@ -17,9 +17,8 @@ enum {
   HTTP_TEXT_LIMIT = 5242880,
   HTTP_BYTES_LIMIT = 33554448,
   HTTP_BYTES_PART = 32768,
-  /* Synchronous binary requests hex-encode the body into the shared 8 MiB
-     wire JSON cap. 3.5 MiB decoded leaves room for URL, headers and syntax. */
-  HTTP_EXECUTE_BODY_LIMIT = 3670016
+  HTTP_EXECUTE_BODY_LIMIT = HTTP_BYTES_LIMIT,
+  HTTP_WIRE_LIMIT = 2 * HTTP_EXECUTE_BODY_LIMIT + 1048576
 };
 
 /* The browser provider also checks the authority using the browser URL parser. */
@@ -45,6 +44,35 @@ static inline int http_valid_url(const char *url, int browser) {
   return 1;
 }
 
+/* Literal loopback only, without DNS or alternate authority spellings. */
+static inline int http_loopback_url(const char *url) {
+  if (strncmp(url, "http://", 7)) {
+    return 0;
+  }
+  const char *tail = url + 7;
+  if (!strncmp(tail, "127.0.0.1", 9)) {
+    tail += 9;
+  } else if (!strncmp(tail, "[::1]", 5)) {
+    tail += 5;
+  } else {
+    return 0;
+  }
+  if (*tail == ':') {
+    tail++;
+    if (*tail < '1' || *tail > '9') {
+      return 0;
+    }
+    unsigned port = 0;
+    do {
+      port = port * 10 + (unsigned)(*tail++ - '0');
+      if (port > 65535) {
+        return 0;
+      }
+    } while (*tail >= '0' && *tail <= '9');
+  }
+  return (!*tail || *tail == '/' || *tail == '?') && http_valid_url(url, 0);
+}
+
 static inline int http_valid_method(const char *method, int binary,
                                     size_t body_length) {
   if (body_length > HTTP_BODY_LIMIT) {
@@ -62,6 +90,11 @@ static inline int http_valid_method(const char *method, int binary,
   return !strcmp(method, "POST") || !strcmp(method, "PUT") ||
          !strcmp(method, "PATCH") || !strcmp(method, "DELETE") ||
          !strcmp(method, "OPTIONS");
+}
+
+static inline int http_valid_execute_method(const char *method, size_t length) {
+  return length <= HTTP_EXECUTE_BODY_LIMIT && http_valid_method(method, 0, 0) &&
+         (length == 0 || (strcmp(method, "GET") && strcmp(method, "HEAD")));
 }
 
 static inline int http_valid_header(const char *name, const char *value) {

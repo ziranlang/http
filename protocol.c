@@ -7,7 +7,7 @@ void zx_http_request_free(ZxHttpRequest *q) {
 
 int zx_http_request_with_url(ZxRuntime *r, ZxValue input, ZxHttpRequest *q,
                              int (*browser_url)(const char *)) {
-  if (input.type != ZX_STRING || input.heap->length > 8388608) {
+  if (input.type != ZX_STRING || input.heap->length > HTTP_WIRE_LIMIT) {
     return 0;
   }
   ZxValue parsed = zx_json_parse(r, input, 1);

@@ -103,7 +103,7 @@ public final class Http {
         }
     }
     private static byte[] decodeHex(String hex) {
-        if (hex.length() > 2 * 3670016 || hex.length() % 2 != 0)
+        if (hex.length() > 2 * 33554448 || hex.length() % 2 != 0)
             throw new IllegalArgumentException("body");
         byte[] out = new byte[hex.length() / 2];
         for (int i = 0; i < out.length; i++) {
@@ -217,8 +217,10 @@ public final class Http {
     private void transfer(JSONObject q, Transfer t) {
         HttpURLConnection connection = null;
         try {
-            connection =
-                (HttpURLConnection) new URL(q.getString("url")).openConnection();
+            connection = (HttpURLConnection) (q.optBoolean("localOnly", false)
+                    ? new URL(q.getString("url"))
+                          .openConnection(java.net.Proxy.NO_PROXY)
+                    : new URL(q.getString("url")).openConnection());
             t.connection = connection;
             if (Thread.currentThread().isInterrupted())
                 return;

@@ -17,7 +17,7 @@ enum {
 };
 
 typedef struct {
-  int op, id;
+  int op, id, local_only;
   char *url, *method, *body;
   size_t body_length, max_bytes;
   long timeout;

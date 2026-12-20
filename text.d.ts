@@ -9,6 +9,7 @@ export interface BinaryRequest {
   headers: Header[];
   timeout: number;
   maxBytes: number;
+  localOnly?: boolean;
 }
 
 export interface Request {
@@ -16,6 +17,7 @@ export interface Request {
   headers: Header[];
   timeout: number;
   maxBytes: number;
+  localOnly?: boolean;
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
   body: string;
 }
@@ -25,6 +27,7 @@ export interface ExecuteBinaryRequest {
   headers: Header[];
   timeout: number;
   maxBytes: number;
+  localOnly?: boolean;
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
   body: number[];
 }

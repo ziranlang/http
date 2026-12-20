@@ -88,9 +88,9 @@ string ABI.
 
 `http_execute_binary(input, encodeHex, decodeHex)` in `client.c` is the
 synchronous binary counterpart. The `body` is a byte array with values 0-255
-and at most 3,671,016 bytes: the body crosses the wire hex-encoded through the
-bytes module's `encodeHex`, and the shared 8 MiB JSON wire cap leaves room for
-URL, headers and syntax. POST, PUT, PATCH, DELETE and OPTIONS carry the byte
+and at most 33,554,448 bytes: the body crosses the wire hex-encoded through the
+bytes module's `encodeHex`. The wire cap includes twice that size plus 1 MiB for
+URL, escaped headers and syntax. POST, PUT, PATCH, DELETE and OPTIONS carry the byte
 body; GET and HEAD require it empty. The same URL, header and
 transport-owned-header rules apply, and `maxBytes` bounds the response at up
 to 32 MiB plus 16 bytes. A done result carries `status`, the raw `bytes` array
@@ -141,3 +141,12 @@ executor. Emscripten is MIT/NCSA licensed; no upstream implementation source
 is copied. JavaScript executors use the existing versioned host suspension
 entry point. C owns HTTP validation, limits and reply construction; Fetch and
 AbortController own browser I/O and cancellation.
+
+All request forms accept `localOnly?: boolean`. When true, only literal
+`http://127.0.0.1` or `http://[::1]` URLs are accepted, with an optional canonical
+port from 1 to 65535. DNS names, credentials and alternate address/port spellings
+are rejected before I/O. Native (including Windows) and Android providers bypass
+proxies; redirects remain disabled. Browsers return `local_unsupported` before
+Fetch because they cannot guarantee proxy bypass. This transport constraint does
+not authorize synchronization: callers must retain explicit per-node consent and
+check the node identity and replication policy separately.

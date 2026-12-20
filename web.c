@@ -221,6 +221,10 @@ static void finish(Transfer *transfer) {
 }
 
 static ZxValue dispatch(ZxRuntime *r, ZxHttpRequest *request) {
+  /* Browser fetch cannot guarantee direct connections or bypass system proxies. */
+  if (request->local_only) {
+    return zx_http_error(r, "local_unsupported");
+  }
   if (request->op == HTTP_CA_BUNDLE) {
     return zx_http_error(r, "no_bundle");
   }
@@ -265,7 +269,7 @@ static void call(void *state, ptrdiff_t length, int completion) {
   }
   ZxRuntime codec = {0};
   ZxValue reply;
-  if (length < 0 || length > 8388608) {
+  if (length < 0 || length > HTTP_WIRE_LIMIT) {
     reply = zx_http_error(&codec, "request");
   } else {
     size_t size = (size_t)length;

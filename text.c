@@ -46,118 +46,116 @@ enum Result_state {
 };
 
 typedef struct Header {
-  const char * name;
-  const char * value;
+  const char *name;
+  const char *value;
 } Header;
 
 typedef struct BinaryRequest {
-  const char * url;
+  const char *url;
   ZX_ARRAY Header headers;
   double timeout;
   double maxBytes;
+  ZX_OPTIONAL _Bool localOnly;
 } BinaryRequest;
 
 /* flattened from: BinaryRequest */
 typedef struct Request {
-  const char * url;
+  const char *url;
   ZX_ARRAY Header headers;
   double timeout;
   double maxBytes;
+  ZX_OPTIONAL _Bool localOnly;
   enum Request_method method;
-  const char * body;
+  const char *body;
 } Request;
 
 /* flattened from: BinaryRequest */
 typedef struct ExecuteBinaryRequest {
-  const char * url;
+  const char *url;
   ZX_ARRAY Header headers;
   double timeout;
   double maxBytes;
+  ZX_OPTIONAL _Bool localOnly;
   enum Request_method method;
   ZX_ARRAY double body;
 } ExecuteBinaryRequest;
 
 typedef union TransferResult {
   struct {
-  enum { started } state;
-  double id;
+    enum { started } state;
+
+    double id;
   } u0;
+
   struct {
-  enum { pending } state;
+    enum { pending } state;
   } u4;
+
   struct {
-  enum { cancelled } state;
+    enum { cancelled } state;
   } u7;
+
   struct {
-  enum { error } state;
-  const char * error;
+    enum { error } state;
+
+    const char *error;
   } u10;
 } TransferResult;
 
 typedef union Result {
   TransferResult u0;
+
   struct {
-  enum Result_state state;
-  double status;
-  const char * body;
-  const char * etag;
-  ZX_ARRAY Header headers;
+    enum Result_state state;
+    double status;
+    const char *body;
+    const char *etag;
+    ZX_ARRAY Header headers;
   } u1;
 } Result;
 
 typedef union BinaryResult {
   TransferResult u0;
+
   struct {
-  enum { bytes } state;
-  double status;
-  double length;
+    enum { bytes } state;
+
+    double status;
+    double length;
   } u1;
+
   struct {
-  enum { chunk } state;
-  ZX_ARRAY double bytes;
-  _Bool last;
+    enum { chunk } state;
+
+    ZX_ARRAY double bytes;
+    _Bool last;
   } u6;
 } BinaryResult;
 
 typedef union BinaryExecuteResult {
   struct {
-  enum Result_state state;
-  double status;
-  ZX_ARRAY double bytes;
-  ZX_ARRAY Header headers;
+    enum Result_state state;
+    double status;
+    ZX_ARRAY double bytes;
+    ZX_ARRAY Header headers;
   } u0;
+
   TransferResult u6;
 } BinaryExecuteResult;
 
-Result start(
-    Request request
-);
+Result start(Request request);
 
-Result poll(
-    double id
-);
+Result poll(double id);
 
-Result cancel(
-    double id
-);
+Result cancel(double id);
 
-BinaryResult startBytes(
-    BinaryRequest request
-);
+BinaryResult startBytes(BinaryRequest request);
 
-BinaryResult pollBytes(
-    double id
-);
+BinaryResult pollBytes(double id);
 
-BinaryResult readBytes(
-    double id
-);
+BinaryResult readBytes(double id);
 
-BinaryExecuteResult executeBinary(
-    ExecuteBinaryRequest request
-);
-
-
+BinaryExecuteResult executeBinary(ExecuteBinaryRequest request);
 
 static void zx_module_init(void) {
   zxv_declared_public();

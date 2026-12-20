@@ -195,6 +195,13 @@ static int valid_headers(zx_value headers) {
   return 1;
 }
 
+static int local_valid(zx_value input, const char *address) {
+  zx_value local = field(input, "localOnly");
+  return zxv_equal(local, zxv_undefined()) ||
+         (zxv_equal(zxv_typeof(local), zxv_string("boolean")) &&
+          (!zxv_truth(local) || http_loopback_url(address)));
+}
+
 static zx_value start_transfer(zx_value input, zx_value byte_length, int binary,
                                const char *op) {
   zx_value url = field(input, "url");
@@ -208,7 +215,7 @@ static zx_value start_transfer(zx_value input, zx_value byte_length, int binary,
       !integer(max, 1, binary ? HTTP_BYTES_LIMIT : HTTP_TEXT_LIMIT) ||
       !zxv_is_string(body) || zxv_length(body) > HTTP_BODY_LIMIT ||
       !ascii(url, address, HTTP_URL_LIMIT) || !http_valid_url(address, 0) ||
-      !ascii(method, verb, HTTP_METHOD_LIMIT) ||
+      !local_valid(input, address) || !ascii(method, verb, HTTP_METHOD_LIMIT) ||
       !http_valid_method(verb, binary, (size_t)zxv_length(body)) ||
       !valid_headers(headers)) {
     return failure(zxv_string("request"));
@@ -221,6 +228,7 @@ static zx_value start_transfer(zx_value input, zx_value byte_length, int binary,
   }
   zx_value request = zxv_object();
   set(request, "op", zxv_string(op));
+  set(request, "localOnly", zxv_boolean(zxv_truth(field(input, "localOnly"))));
   set(request, "url", url);
   set(request, "method", method);
   set(request, "headers", headers);
@@ -259,8 +267,8 @@ zx_value http_execute_binary(zx_value input, zx_value encode_hex, zx_value decod
   if (!integer(timeout, 1, HTTP_TIMEOUT_LIMIT) || !integer(max, 1, HTTP_BYTES_LIMIT) ||
       !zxv_is_array(body) || zxv_length(body) > HTTP_EXECUTE_BODY_LIMIT ||
       !ascii(url, address, HTTP_URL_LIMIT) || !http_valid_url(address, 0) ||
-      !ascii(method, verb, HTTP_METHOD_LIMIT) ||
-      !http_valid_method(verb, 0, (size_t)zxv_length(body)) ||
+      !local_valid(input, address) || !ascii(method, verb, HTTP_METHOD_LIMIT) ||
+      !http_valid_execute_method(verb, (size_t)zxv_length(body)) ||
       !valid_headers(headers)) {
     return failure(zxv_string("request"));
   }
@@ -270,6 +278,7 @@ zx_value http_execute_binary(zx_value input, zx_value encode_hex, zx_value decod
   }
   zx_value request = zxv_object();
   set(request, "op", zxv_string("executeBinary"));
+  set(request, "localOnly", zxv_boolean(zxv_truth(field(input, "localOnly"))));
   set(request, "url", url);
   set(request, "method", method);
   set(request, "headers", headers);

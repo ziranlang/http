@@ -140,6 +140,10 @@ static ZxValue start(ZxRuntime *r, Http *h, ZxHttpRequest *q) {
   SET(CURLOPT_SSL_OPTIONS, (long)CURLSSLOPT_NATIVE_CA);
   SET(CURLOPT_CAINFO, NULL);
 #endif
+  if (q->local_only) {
+    SET(CURLOPT_PROXY, "");
+    SET(CURLOPT_NOPROXY, "*");
+  }
   SET(CURLOPT_FOLLOWLOCATION, 0L);
   SET(CURLOPT_NOSIGNAL, 1L);
   SET(CURLOPT_TIMEOUT_MS, q->timeout);
