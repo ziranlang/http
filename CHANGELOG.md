@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- Pin `host 48b66f11`.
+- Pin `host 14319703`.
 
 - Enforce optional localOnly on all request forms: canonical numeric loopback,
   direct native/Android connections, and explicit browser rejection.
