@@ -1,6 +1,5 @@
 #include "platform/web/service.h"
 #include "protocol.h"
-#include "zx/json.h"
 
 #include <emscripten.h>
 #include <limits.h>
@@ -135,7 +134,7 @@ EMSCRIPTEN_KEEPALIVE void zx_http_web_complete(int id, int headers) {
 static ZxValue state(ZxRuntime *r, const char *name, int id) {
   ZxValue keys[] = {zx_utf8(r, "state"), zx_utf8(r, "id")};
   ZxValue values[] = {zx_utf8(r, name), zx_number(id)};
-  return zx_json_stringify(r, zx_object(r, keys, values, id ? 2 : 1));
+  return zx_http_wire(r, zx_object(r, keys, values, id ? 2 : 1));
 }
 
 static ZxValue start(ZxRuntime *r, ZxHttpRequest *q) {
@@ -198,9 +197,9 @@ static ZxValue poll(ZxRuntime *r, Transfer *transfer) {
     if (length) {
       zx_web_text_units(transfer->headers, units);
     }
-    ZxValue parsed = zx_json_parse(r, zx_string(r, units, length), 1);
+    ZiranJsonHostResult parsed = ziran_json_host_read(r, zx_string(r, units, length));
     free(units);
-    ZxValue headers = zx_get(r, parsed, zx_utf8(r, "value"));
+    ZxValue headers = parsed.error ? zx_void() : parsed.value;
     const char *body = transfer->body ? transfer->body : "";
     reply = transfer->execute_binary ? zx_http_binary_result(r, transfer->status, body,
                                                              transfer->length, headers)

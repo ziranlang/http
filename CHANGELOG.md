@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Use the JSON module's raw-data codec for native and web host protocol messages.
 - Pin `host 14319703`.
 
 - Enforce optional localOnly on all request forms: canonical numeric loopback,

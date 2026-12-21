@@ -14,13 +14,13 @@ let browser;
 try {
   const image = path.join(scratch, "local.zx");
   execFileSync(
-    path.join(root, "ziran"),
+    process.env.ZIRAN_TEST_COMPILER || path.join(root, "ziran"),
     ["build", path.join(import.meta.dirname, "local.web.test.ts"), "-o", image],
     { cwd: root, stdio: "inherit" }
   );
   buildNatives(root, scratch, {
     initializers: ["zx_http_web_register"],
-    sources: ["protocol.c", "web.c"].map((name) =>
+    sources: ["protocol.c", "web.c", "../json/host.c"].map((name) =>
       path.join(import.meta.dirname, name)
     ),
     includes: [import.meta.dirname],

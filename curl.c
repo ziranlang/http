@@ -1,5 +1,4 @@
 #include "protocol.h"
-#include "zx/json.h"
 #include "../host/services.h"
 #include <curl/curl.h>
 #include <stdlib.h>
@@ -249,7 +248,7 @@ static ZxValue call(ZxRuntime *r, void *state, ZxValue request) {
       char *path = NULL;
       CURLcode info = curl_easy_getinfo(easy, CURLINFO_CAINFO, &path);
       ZxValue reply = info == CURLE_OK && path && *path
-                          ? zx_json_stringify(r, zx_utf8(r, path))
+                          ? zx_http_wire(r, zx_utf8(r, path))
                           : zx_http_error(r, "no_bundle");
       curl_easy_cleanup(easy);
       return reply;

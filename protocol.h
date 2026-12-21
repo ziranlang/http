@@ -2,6 +2,7 @@
 #define ZIRAN_HTTP_PROTOCOL_H
 #include "validation.h"
 #include "zx/runtime.h"
+#include "../json/host.h"
 
 enum {
   HTTP_START = 1,
@@ -30,6 +31,7 @@ int zx_http_request_with_url(ZxRuntime *, ZxValue, ZxHttpRequest *,
                              int (*browser_url)(const char *));
 void zx_http_request_free(ZxHttpRequest *);
 ZxValue zx_http_error(ZxRuntime *, const char *);
+ZxValue zx_http_wire(ZxRuntime *, ZxValue);
 ZxValue zx_http_text_result(ZxRuntime *, long, const char *, size_t, ZxValue headers);
 ZxValue zx_http_bytes_ready(ZxRuntime *, long, size_t);
 ZxValue zx_http_bytes_part(ZxRuntime *, const char *, size_t, int);

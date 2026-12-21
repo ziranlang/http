@@ -1,5 +1,4 @@
 #include "request.h"
-#include "zx/json.h"
 
 void zx_http_request_free(ZxHttpRequest *q) {
   http_request_free(q);
@@ -10,11 +9,11 @@ int zx_http_request_with_url(ZxRuntime *r, ZxValue input, ZxHttpRequest *q,
   if (input.type != ZX_STRING || input.heap->length > HTTP_WIRE_LIMIT) {
     return 0;
   }
-  ZxValue parsed = zx_json_parse(r, input, 1);
-  if (!zx_truth(http_field(r, parsed, "ok"))) {
+  ZiranJsonHostResult parsed = ziran_json_host_read(r, input);
+  if (parsed.error) {
     return 0;
   }
-  ZxValue v = http_field(r, parsed, "value");
+  ZxValue v = parsed.value;
   char *op = http_text(r, http_field(r, v, "op"), HTTP_OP_LIMIT);
   if (!op) {
     return 0;
@@ -51,10 +50,18 @@ int zx_http_request(ZxRuntime *r, ZxValue input, ZxHttpRequest *q) {
   return zx_http_request_with_url(r, input, q, NULL);
 }
 
+ZxValue zx_http_wire(ZxRuntime *r, ZxValue value) {
+  ZiranJsonHostResult result = ziran_json_host_write(r, value);
+  if (result.error) {
+    zx_error("HTTP reply contains invalid JSON data: %s", result.error);
+  }
+  return result.value;
+}
+
 ZxValue zx_http_error(ZxRuntime *r, const char *error) {
   ZxValue keys[] = {zx_utf8(r, "state"), zx_utf8(r, "error")};
   ZxValue values[] = {zx_utf8(r, "error"), zx_utf8(r, error)};
-  return zx_json_stringify(r, zx_object(r, keys, values, 2));
+  return zx_http_wire(r, zx_object(r, keys, values, 2));
 }
 
 int zx_http_utf8(const unsigned char *s, size_t n) {
@@ -149,7 +156,7 @@ ZxValue zx_http_text_result(ZxRuntime *r, long status, const char *body, size_t 
     keys[count] = zx_utf8(r, "etag");
     values[count++] = etag;
   }
-  return zx_json_stringify(r, zx_object(r, keys, values, count));
+  return zx_http_wire(r, zx_object(r, keys, values, count));
 }
 
 /* Response bytes cross the wire as lowercase hex pairs from the shared
@@ -168,7 +175,7 @@ static ZxValue hex_text(ZxRuntime *r, const char *bytes, size_t length) {
 ZxValue zx_http_bytes_ready(ZxRuntime *r, long status, size_t length) {
   ZxValue keys[] = {zx_utf8(r, "state"), zx_utf8(r, "status"), zx_utf8(r, "length")};
   ZxValue values[] = {zx_utf8(r, "bytes"), zx_number(status), zx_number(length)};
-  return zx_json_stringify(r, zx_object(r, keys, values, 3));
+  return zx_http_wire(r, zx_object(r, keys, values, 3));
 }
 
 ZxValue zx_http_bytes_part(ZxRuntime *r, const char *bytes, size_t length, int last) {
@@ -178,7 +185,7 @@ ZxValue zx_http_bytes_part(ZxRuntime *r, const char *bytes, size_t length, int l
   ZxValue body = hex_text(r, bytes, length);
   ZxValue keys[] = {zx_utf8(r, "state"), zx_utf8(r, "body"), zx_utf8(r, "last")};
   ZxValue values[] = {zx_utf8(r, "chunk"), body, zx_boolean(last)};
-  return zx_json_stringify(r, zx_object(r, keys, values, 3));
+  return zx_http_wire(r, zx_object(r, keys, values, 3));
 }
 
 /* Synchronous binary replies hex-encode the whole response body once. */
@@ -197,13 +204,12 @@ ZxValue zx_http_binary_result(ZxRuntime *r, long status, const char *body, size_
   ZxValue keys[] = {zx_utf8(r, "state"), zx_utf8(r, "status"), zx_utf8(r, "body"),
                     zx_utf8(r, "headers")};
   ZxValue values[] = {zx_utf8(r, "done"), zx_number(status), text, headers};
-  return zx_json_stringify(r, zx_object(r, keys, values, 4));
+  return zx_http_wire(r, zx_object(r, keys, values, 4));
 }
 
 ZxValue zx_http_value(ZxRuntime *r, ZxValue reply) {
-  ZxValue parsed = zx_json_parse(r, reply, 1);
-  return zx_truth(http_field(r, parsed, "ok")) ? http_field(r, parsed, "value")
-                                               : zx_void();
+  ZiranJsonHostResult parsed = ziran_json_host_read(r, reply);
+  return parsed.error ? zx_void() : parsed.value;
 }
 
 static ZxValue byte_array(ZxRuntime *r, const unsigned char *bytes, size_t length) {

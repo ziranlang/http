@@ -8,6 +8,7 @@ import tempfile
 import threading
 
 ROOT = Path(__file__).resolve().parents[2]
+ZIRAN = os.environ.get("ZIRAN_TEST_COMPILER", str(ROOT / "ziran"))
 seen = []
 
 
@@ -54,7 +55,7 @@ class Node(http.server.BaseHTTPRequestHandler):
 
 with tempfile.TemporaryDirectory(prefix="ziran-private-http-") as scratch:
     image = str(Path(scratch) / "local-test.zx")
-    subprocess.run([str(ROOT / "ziran"), "build", str(Path(__file__).with_suffix(".ts")), "-o", image],
+    subprocess.run([ZIRAN, "build", str(Path(__file__).with_suffix(".ts")), "-o", image],
                    cwd=ROOT, check=True)
     server = http.server.HTTPServer(("127.0.0.1", 0), Node)
     worker = threading.Thread(target=server.serve_forever)
@@ -65,7 +66,7 @@ with tempfile.TemporaryDirectory(prefix="ziran-private-http-") as scratch:
                        ALL_PROXY="http://127.0.0.1:1", all_proxy="http://127.0.0.1:1",
                        no_proxy="", NO_PROXY="")
     try:
-        subprocess.run([str(ROOT / "ziran"), "run", image], cwd=ROOT, env=environment,
+        subprocess.run([ZIRAN, "run", image], cwd=ROOT, env=environment,
                        check=True, timeout=90)
         assert seen == ["/blob", "/blob", "/redirect"], seen
         print("Disposable server verified exact bytes and no redirected request")
