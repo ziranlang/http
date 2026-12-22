@@ -202,6 +202,18 @@ static int local_valid(zx_value input, const char *address) {
           (!zxv_truth(local) || http_loopback_url(address)));
 }
 
+/* Whether STRING is text. A byte string that is not could only be sent with
+ * other bytes; the binary requests take those as an array of numbers. */
+static int is_text(zx_value string) {
+  double length = zxv_is_bytes(string) ? zxv_length(string) : 0;
+  for (double i = 0; i < length; i++) {
+    if (zxv_char_code(string, i) > 127) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
 static zx_value start_transfer(zx_value input, zx_value byte_length, int binary,
                                const char *op) {
   zx_value url = field(input, "url");
@@ -213,7 +225,7 @@ static zx_value start_transfer(zx_value input, zx_value byte_length, int binary,
   char address[HTTP_URL_LIMIT + 1], verb[HTTP_METHOD_LIMIT + 1];
   if (!integer(timeout, 1, HTTP_TIMEOUT_LIMIT) ||
       !integer(max, 1, binary ? HTTP_BYTES_LIMIT : HTTP_TEXT_LIMIT) ||
-      !zxv_is_string(body) || zxv_length(body) > HTTP_BODY_LIMIT ||
+      !zxv_is_string(body) || !is_text(body) || zxv_length(body) > HTTP_BODY_LIMIT ||
       !ascii(url, address, HTTP_URL_LIMIT) || !http_valid_url(address, 0) ||
       !local_valid(input, address) || !ascii(method, verb, HTTP_METHOD_LIMIT) ||
       !http_valid_method(verb, binary, (size_t)zxv_length(body)) ||
