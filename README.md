@@ -87,9 +87,9 @@ uses the same validation, timeout, transfer limits and reply as `start` and
 `poll`. It waits on the native transport or Android worker. Keep it off the UI
 thread on native and Android hosts. On web, the synchronous guest frame
 suspends while Fetch performs the I/O, then resumes once with its reply. The
-browser event loop remains available. The service descriptor selects this
-host suspension contract; ordinary synchronous providers keep their existing
-string ABI.
+browser event loop remains available. The service descriptor names the requests
+that wait this way, so only a page with one of them loads the larger engine that
+can suspend the program. `start` and `poll` never do.
 
 `http_execute_binary(input, encodeHex, decodeHex)` in `client.c` is the
 synchronous binary counterpart. The `body` is a byte array with values 0-255

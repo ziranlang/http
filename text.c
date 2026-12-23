@@ -1,34 +1,35 @@
 #include <ziran_value.h>
 
-static zx_value start_fn, poll_fn, cancel_fn, start_bytes_fn, poll_bytes_fn,
-    read_bytes_fn, execute_binary_fn, byte_length, encode_hex, decode_hex;
-
+/* Imported where it is called, so that a program leaves out what it does not call. */
 static zx_value start_entry(zx_value request) {
-  return zxv_call2(start_fn, request, byte_length);
+  return zxv_call2(zxv_import("./client.c", "http_start"), request,
+                   zxv_import("ziran/text/utf8", "byteLength"));
 }
 
 static zx_value poll_entry(zx_value id) {
-  return zxv_call1(poll_fn, id);
+  return zxv_call1(zxv_import("./client.c", "http_poll"), id);
 }
 
 static zx_value cancel_entry(zx_value id) {
-  return zxv_call1(cancel_fn, id);
+  return zxv_call1(zxv_import("./client.c", "http_cancel"), id);
 }
 
 static zx_value start_bytes_entry(zx_value request) {
-  return zxv_call1(start_bytes_fn, request);
+  return zxv_call1(zxv_import("./client.c", "http_start_bytes"), request);
 }
 
 static zx_value poll_bytes_entry(zx_value id) {
-  return zxv_call1(poll_bytes_fn, id);
+  return zxv_call1(zxv_import("./client.c", "http_poll_bytes"), id);
 }
 
 static zx_value read_bytes_entry(zx_value id) {
-  return zxv_call1(read_bytes_fn, id);
+  return zxv_call1(zxv_import("./client.c", "http_read_bytes"), id);
 }
 
 static zx_value execute_binary_entry(zx_value request) {
-  return zxv_call3(execute_binary_fn, request, encode_hex, decode_hex);
+  return zxv_call3(zxv_import("./client.c", "http_execute_binary"), request,
+                   zxv_import("ziran/bytes/hex", "encodeHex"),
+                   zxv_import("ziran/bytes/hex", "decodeHex"));
 }
 
 enum Request_method {
@@ -160,16 +161,6 @@ BinaryExecuteResult executeBinary(ExecuteBinaryRequest request);
 
 static void zx_module_init(void) {
   zxv_declared_public();
-  start_fn = zxv_import("./client.c", "http_start");
-  poll_fn = zxv_import("./client.c", "http_poll");
-  cancel_fn = zxv_import("./client.c", "http_cancel");
-  start_bytes_fn = zxv_import("./client.c", "http_start_bytes");
-  poll_bytes_fn = zxv_import("./client.c", "http_poll_bytes");
-  read_bytes_fn = zxv_import("./client.c", "http_read_bytes");
-  execute_binary_fn = zxv_import("./client.c", "http_execute_binary");
-  byte_length = zxv_import("ziran/text/utf8", "byteLength");
-  encode_hex = zxv_import("ziran/bytes/hex", "encodeHex");
-  decode_hex = zxv_import("ziran/bytes/hex", "decodeHex");
   zxv_export("start", zxv_callback(start_entry));
   zxv_export("poll", zxv_callback(poll_entry));
   zxv_export("cancel", zxv_callback(cancel_entry));
