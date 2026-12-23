@@ -214,6 +214,21 @@ public final class Http {
             return error("request").toString();
         }
     }
+    /** The whole file, or null when it cannot be read or is too large. */
+    private static byte[] readFile(String path) {
+        java.io.File file = new java.io.File(path);
+        long length = file.length();
+        if (length > 33554448)
+            return null;
+        byte[] bytes = new byte[(int) length];
+        try (java.io.DataInputStream input =
+                 new java.io.DataInputStream(new java.io.FileInputStream(file))) {
+            input.readFully(bytes);
+            return input.read() == -1 ? bytes : null;
+        } catch (java.io.IOException unreadable) {
+            return null;
+        }
+    }
     private void transfer(JSONObject q, Transfer t) {
         HttpURLConnection connection = null;
         try {
@@ -241,7 +256,13 @@ public final class Http {
                 byte[] body;
                 if (op.equals("executeBinary"))
                     body = decodeHex(q.getString("body"));
-                else {
+                else if (q.has("bodyFile")) {
+                    body = readFile(q.getString("bodyFile"));
+                    if (body == null) {
+                        complete(t, error("file"));
+                        return;
+                    }
+                } else {
                     ByteBuffer encoded =
                         StandardCharsets.UTF_8.newEncoder()
                             .onMalformedInput(CodingErrorAction.REPLACE)

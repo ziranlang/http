@@ -1,7 +1,7 @@
 import { print } from "ziran";
-import type { Request } from "./text";
+import type { Request, Result } from "./text";
 import { env } from "../process/process";
-import { executeBinary, start, startBytes } from "./text";
+import { executeBinary, poll, start, startBytes } from "./text";
 
 function check(value: boolean, message: string): void {
   if (!value) {
@@ -45,6 +45,35 @@ export function main(): void {
       downloaded.bytes.every((byte: number) => byte === 42),
     "full existing encrypted chunk downloads with every synthetic byte intact"
   );
+  const folder = env("ZIRAN_SYNTHETIC_HTTP_FILES");
+  const send = (bodyFile: string, body = "", method: "PUT" | "GET" = "PUT") =>
+    start({
+      url: origin + "/blob",
+      method,
+      headers: [],
+      body,
+      bodyFile,
+      timeout: 30000,
+      maxBytes: 64,
+      localOnly: true
+    });
+  const sent = send(folder + "/body");
+  check(sent.state === "started", "a file starts as a request body");
+  if (sent.state === "started") {
+    let reply = poll(sent.id);
+    while (reply.state === "pending") {
+      reply = poll(sent.id);
+    }
+    check(reply.state === "done" && reply.status === 201, "the whole file arrives");
+  }
+  for (const [reply, error] of [
+    [send(folder + "/missing"), "file"],
+    [send(folder + "/body", "text"), "request"],
+    [send(folder + "/body", "", "GET"), "request"],
+    [send(""), "request"]
+  ] as [Result, string][]) {
+    check(reply.state === "error" && reply.error === error, "file refused: " + error);
+  }
   const redirect = executeBinary({
     url: origin + "/redirect",
     method: "GET",

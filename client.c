@@ -222,13 +222,16 @@ static zx_value start_transfer(zx_value input, zx_value byte_length, int binary,
   zx_value body = binary ? zxv_string("") : field(input, "body");
   zx_value timeout = field(input, "timeout");
   zx_value max = field(input, "maxBytes");
+  zx_value file = binary ? zxv_undefined() : field(input, "bodyFile");
+  int has_file = !zxv_equal(file, zxv_undefined());
   char address[HTTP_URL_LIMIT + 1], verb[HTTP_METHOD_LIMIT + 1];
   if (!integer(timeout, 1, HTTP_TIMEOUT_LIMIT) ||
+      (has_file && (!zxv_is_string(file) || !zxv_length(file) || zxv_length(body))) ||
       !integer(max, 1, binary ? HTTP_BYTES_LIMIT : HTTP_TEXT_LIMIT) ||
       !zxv_is_string(body) || !is_text(body) || zxv_length(body) > HTTP_BODY_LIMIT ||
       !ascii(url, address, HTTP_URL_LIMIT) || !http_valid_url(address, 0) ||
       !local_valid(input, address) || !ascii(method, verb, HTTP_METHOD_LIMIT) ||
-      !http_valid_method(verb, binary, (size_t)zxv_length(body)) ||
+      !http_valid_method(verb, binary, has_file ? 1 : (size_t)zxv_length(body)) ||
       !valid_headers(headers)) {
     return failure(zxv_string("request"));
   }
@@ -247,6 +250,9 @@ static zx_value start_transfer(zx_value input, zx_value byte_length, int binary,
   set(request, "body", body);
   set(request, "timeout", timeout);
   set(request, "maxBytes", max);
+  if (has_file) {
+    set(request, "bodyFile", file);
+  }
   return invoke(request, zxv_undefined(), binary);
 }
 

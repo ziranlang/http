@@ -51,6 +51,11 @@ when the service is present. Browsers use fetch and AbortController with
 credentials and caching disabled. Inaccessible redirects produce `network`
 errors. Hosts release outstanding work when disposed.
 
+To send a file, `start` takes its path as `bodyFile` with an empty `body`. The
+host reads the file, at most 32 MiB plus 16 bytes, so its bytes never pass
+through the program. An unreadable or longer file fails with `file`. Browsers
+have no such files and answer `request`.
+
 Other errors are `request`, `capacity`, `unknown`, `size`, `timeout`, `network`,
 `unavailable` and `protocol`. A host without this service returns `unavailable`,
 as does a disposed browser provider;

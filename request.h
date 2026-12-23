@@ -59,6 +59,7 @@ static inline void http_request_free(ZxHttpRequest *q) {
   free(q->url);
   free(q->method);
   free(q->body);
+  free(q->body_file);
   for (size_t i = 0; i < HTTP_HEADER_LIMIT; i++) {
     free(q->names[i]);
     free(q->values[i]);
@@ -101,6 +102,15 @@ static inline int http_start_fields_with_url(ZxRuntime *r, ZxValue v, ZxHttpRequ
     free(q->body);
     q->body = decoded;
     if (!q->body) {
+      return 0;
+    }
+  }
+  ZxValue file = http_field(r, v, "bodyFile");
+  if (file.type != ZX_VOID) {
+    q->body_file = http_text(r, file, HTTP_FILE_LIMIT);
+    /* The file is the body, for a plain request on a system with files. */
+    if (q->op != HTTP_START || browser_url || !q->body_file || !*q->body_file ||
+        q->body_length || !http_valid_method(q->method, 0, 1)) {
       return 0;
     }
   }

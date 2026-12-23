@@ -67,6 +67,7 @@ typedef struct Request {
   ZX_OPTIONAL _Bool localOnly;
   enum Request_method method;
   const char *body;
+  ZX_OPTIONAL const char *bodyFile;
 } Request;
 
 /* flattened from: BinaryRequest */

@@ -48,6 +48,7 @@ export interface Request {
   localOnly?: boolean;
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
   body: string;
+  bodyFile?: string;
 }
 
 export declare function executeBinary(arg0: ExecuteBinaryRequest): BinaryExecuteResult;

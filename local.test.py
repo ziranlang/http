@@ -61,14 +61,15 @@ with tempfile.TemporaryDirectory(prefix="ziran-private-http-") as scratch:
     worker = threading.Thread(target=server.serve_forever)
     worker.start()
     environment = dict(os.environ)
-    environment.update(ZIRAN_SYNTHETIC_HTTP_ORIGIN=f"http://127.0.0.1:{server.server_port}",
+    Path(scratch, "body").write_bytes(bytes([42]) * 8388624)
+    environment.update(ZIRAN_SYNTHETIC_HTTP_FILES=scratch, ZIRAN_SYNTHETIC_HTTP_ORIGIN=f"http://127.0.0.1:{server.server_port}",
                        http_proxy="http://127.0.0.1:1", HTTP_PROXY="http://127.0.0.1:1",
                        ALL_PROXY="http://127.0.0.1:1", all_proxy="http://127.0.0.1:1",
                        no_proxy="", NO_PROXY="")
     try:
         subprocess.run([ZIRAN, "run", image], cwd=ROOT, env=environment,
                        check=True, timeout=90)
-        assert seen == ["/blob", "/blob", "/redirect"], seen
+        assert seen == ["/blob", "/blob", "/blob", "/redirect"], seen
         print("Disposable server verified exact bytes and no redirected request")
     finally:
         server.shutdown()

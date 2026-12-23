@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Send a file as the body of a request with `bodyFile`.
 - Refuse a text body whose bytes are not UTF-8 instead of sending other bytes.
 - Use the JSON module's raw-data codec for native and web host protocol messages.
 - Pin `host 14319703`.

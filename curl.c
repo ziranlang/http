@@ -102,7 +102,30 @@ static void dispose(void *state) {
   curl_global_cleanup();
 }
 
+/* Reads the request's file as its body. */
+static int read_body(ZxHttpRequest *q) {
+  FILE *file = fopen(q->body_file, "rb");
+  char *bytes = file ? malloc(HTTP_BYTES_LIMIT + 1) : NULL;
+  size_t length = bytes ? fread(bytes, 1, HTTP_BYTES_LIMIT + 1, file) : 0;
+  int whole = bytes && !ferror(file) && length <= HTTP_BYTES_LIMIT;
+  if (file) {
+    fclose(file);
+  }
+  if (!whole) {
+    free(bytes);
+    return 0;
+  }
+  char *fitted = realloc(bytes, length ? length : 1);
+  free(q->body);
+  q->body = fitted ? fitted : bytes;
+  q->body_length = length;
+  return 1;
+}
+
 static ZxValue start(ZxRuntime *r, Http *h, ZxHttpRequest *q) {
+  if (q->body_file && !read_body(q)) {
+    return zx_http_error(r, "file");
+  }
   Transfer *t = NULL;
   size_t reserved = 0;
   for (int i = 0; i < HTTP_CAPACITY; i++) {
