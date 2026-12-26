@@ -155,3 +155,19 @@ proxies; redirects remain disabled. Browsers return `local_unsupported` before
 Fetch because they cannot guarantee proxy bypass. This transport constraint does
 not authorize synchronization: callers must retain explicit per-node consent and
 check the node identity and replication policy separately.
+
+### Native transport and events
+
+`transport.h` configures fresh libcurl handles with peer and hostname checks.
+The ZX service keeps automatic negotiation. Native callers can select HTTP/1.1,
+HTTP/2 over TLS or HTTP/3-only over QUIC. Inspect `CURLINFO_HTTP_VERSION`
+after the transfer to verify negotiation. Library capabilities vary by host.
+No cookie engine is enabled. Redirects and ETag revalidation remain explicit.
+
+For UTF-8 event streams, zero-initialize a `ZxSse` from `sse.h` and pass each
+chunk to `zx_sse_feed`. The callback receives length-delimited data, event
+(empty means message), last ID and optional retry milliseconds. Copy values
+before returning. Discard an unterminated event at EOF. A zero return means
+the 8192-byte line or 65536-byte data buffer (including appended newlines)
+was exceeded. Stop processing that stream. Connection management and retry
+scheduling belong to the caller.

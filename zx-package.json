@@ -23,6 +23,8 @@
     "service": "service.json",
     "link_service": true,
     "include": [
+      "transport.h",
+      "sse.h",
       "protocol.h",
       "multipart.h",
       "request.h",

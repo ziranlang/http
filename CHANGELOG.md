@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- Parse fragmented server-sent events in C99 and select native HTTP versions through the transport header.
 
 - Send a file as the body of a request with `bodyFile`.
 - Refuse a text body whose bytes are not UTF-8 instead of sending other bytes.

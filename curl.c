@@ -1,6 +1,6 @@
 #include "protocol.h"
 #include "../host/services.h"
-#include <curl/curl.h>
+#include "transport.h"
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
@@ -154,28 +154,16 @@ static ZxValue start(ZxRuntime *r, Http *h, ZxHttpRequest *q) {
     if (curl_easy_setopt(t->easy, option, value) != CURLE_OK)                          \
       goto failed;                                                                     \
   } while (0)
-  SET(CURLOPT_URL, q->url);
-  SET(CURLOPT_PROTOCOLS_STR, "http,https");
-#ifdef _WIN32
-  /* Use the Windows trust store even when libcurl uses OpenSSL. The SDK's
-     cross-build certificate bundle path is not present on the target. */
-  SET(CURLOPT_SSL_OPTIONS, (long)CURLSSLOPT_NATIVE_CA);
-  SET(CURLOPT_CAINFO, NULL);
-#endif
-  if (q->local_only) {
-    SET(CURLOPT_PROXY, "");
-    SET(CURLOPT_NOPROXY, "*");
+  if (zx_http_transport(t->easy, q->url, CURL_HTTP_VERSION_NONE, q->local_only) !=
+      CURLE_OK) {
+    goto failed;
   }
-  SET(CURLOPT_FOLLOWLOCATION, 0L);
-  SET(CURLOPT_NOSIGNAL, 1L);
   SET(CURLOPT_TIMEOUT_MS, q->timeout);
   SET(CURLOPT_WRITEFUNCTION, receive);
   SET(CURLOPT_WRITEDATA, t);
   SET(CURLOPT_PRIVATE, t);
   SET(CURLOPT_ACCEPT_ENCODING, "");
   SET(CURLOPT_USERAGENT, "waozi-http/1.0");
-  /* Never infer credentials from ~/.netrc or retain a shared cookie jar. */
-  SET(CURLOPT_NETRC, (long)CURL_NETRC_IGNORED);
   if (!strcmp(q->method, "HEAD")) {
     SET(CURLOPT_NOBODY, 1L);
   } else if (strcmp(q->method, "GET")) {
