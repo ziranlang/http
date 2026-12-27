@@ -17,6 +17,7 @@ class Node(http.server.BaseHTTPRequestHandler):
         pass
 
     def do_PUT(self):
+        assert self.headers.get_all("User-Agent") == (["ZX-Test"] if not seen else ["waozi-http/1.0"])
         seen.append(self.path)
         remaining = int(self.headers.get("Content-Length", "0"))
         length = remaining

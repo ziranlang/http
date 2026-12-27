@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- Allow explicit User-Agent headers on native and Android binary requests made with `executeBinary`.
 - Parse fragmented server-sent events in C99 and select native HTTP versions through the transport header.
 
 - Send a file as the body of a request with `bodyFile`.

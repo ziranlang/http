@@ -98,7 +98,8 @@ static inline int http_valid_execute_method(const char *method, size_t length) {
          (length == 0 || (strcmp(method, "GET") && strcmp(method, "HEAD")));
 }
 
-static inline int http_valid_header(const char *name, const char *value) {
+static inline int http_valid_request_header(const char *name, const char *value,
+                                            int allow_agent) {
   if (!name || !*name || !value) {
     return 0;
   }
@@ -120,7 +121,7 @@ static inline int http_valid_header(const char *name, const char *value) {
       !strcmp(lower, "connection") || !strcmp(lower, "transfer-encoding") ||
       !strcmp(lower, "accept-encoding") || !strcmp(lower, "cookie") ||
       !strcmp(lower, "origin") || !strcmp(lower, "referer") ||
-      !strcmp(lower, "user-agent") || !strncmp(lower, "sec-", 4) ||
+      (!allow_agent && !strcmp(lower, "user-agent")) || !strncmp(lower, "sec-", 4) ||
       !strncmp(lower, "proxy-", 6)) {
     return 0;
   }
@@ -131,6 +132,10 @@ static inline int http_valid_header(const char *name, const char *value) {
     }
   }
   return 1;
+}
+
+static inline int http_valid_header(const char *name, const char *value) {
+  return http_valid_request_header(name, value, 0);
 }
 
 #endif

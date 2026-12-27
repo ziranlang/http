@@ -125,7 +125,8 @@ static inline int http_start_fields_with_url(ZxRuntime *r, ZxValue v, ZxHttpRequ
     ZxValue h = headers.heap->items[i];
     q->names[i] = http_text(r, http_field(r, h, "name"), HTTP_NAME_LIMIT);
     q->values[i] = http_text(r, http_field(r, h, "value"), HTTP_VALUE_LIMIT);
-    if (!http_valid_header(q->names[i], q->values[i])) {
+    if (!http_valid_request_header(q->names[i], q->values[i],
+                                   execute_binary && !browser_url)) {
       return 0;
     }
   }

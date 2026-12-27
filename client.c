@@ -179,7 +179,7 @@ static int ascii(zx_value text, char *out, size_t limit) {
   return 1;
 }
 
-static int valid_headers(zx_value headers) {
+static int valid_headers(zx_value headers, int allow_agent) {
   if (!zxv_is_array(headers) || zxv_length(headers) > HTTP_HEADER_LIMIT) {
     return 0;
   }
@@ -188,7 +188,7 @@ static int valid_headers(zx_value headers) {
     zx_value header = zxv_get(headers, zxv_number(i));
     if (!ascii(field(header, "name"), name, HTTP_NAME_LIMIT) ||
         !ascii(field(header, "value"), value, HTTP_VALUE_LIMIT) ||
-        !http_valid_header(name, value)) {
+        !http_valid_request_header(name, value, allow_agent)) {
       return 0;
     }
   }
@@ -232,7 +232,7 @@ static zx_value start_transfer(zx_value input, zx_value byte_length, int binary,
       !ascii(url, address, HTTP_URL_LIMIT) || !http_valid_url(address, 0) ||
       !local_valid(input, address) || !ascii(method, verb, HTTP_METHOD_LIMIT) ||
       !http_valid_method(verb, binary, has_file ? 1 : (size_t)zxv_length(body)) ||
-      !valid_headers(headers)) {
+      !valid_headers(headers, 0)) {
     return failure(zxv_string("request"));
   }
   /* A UTF-16 unit encodes to at most three bytes. Only larger strings
@@ -287,7 +287,7 @@ zx_value http_execute_binary(zx_value input, zx_value encode_hex, zx_value decod
       !ascii(url, address, HTTP_URL_LIMIT) || !http_valid_url(address, 0) ||
       !local_valid(input, address) || !ascii(method, verb, HTTP_METHOD_LIMIT) ||
       !http_valid_execute_method(verb, (size_t)zxv_length(body)) ||
-      !valid_headers(headers)) {
+      !valid_headers(headers, 1)) {
     return failure(zxv_string("request"));
   }
   zx_value encoded = zxv_call1(encode_hex, body);

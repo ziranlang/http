@@ -19,7 +19,7 @@ export function main(): void {
   const result = executeBinary({
     url: origin + "/blob",
     method: "PUT",
-    headers: [],
+    headers: [{ name: "User-Agent", value: "ZX-Test" }],
     body,
     timeout: 30000,
     maxBytes: 64,

@@ -17,6 +17,9 @@ const request = start({
 // cancel(id) releases a request when its owner no longer needs it.
 ```
 
+Native and Android `executeBinary` requests accept an explicit `User-Agent`.
+The browser provider rejects that header because the browser controls its value.
+
 Timeouts are milliseconds, from 1 to 120,000. Response limits are bytes after
 HTTP content decoding, from 1 to 5,242,880. Request bodies are at most 8,388,608
 UTF-8 bytes. Invalid UTF-8 responses fail with `utf8`; embedded NULs and Unicode
