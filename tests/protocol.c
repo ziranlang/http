@@ -20,6 +20,16 @@ static int text_is(ZxValue value, const char *text) {
 }
 
 int main(void) {
+  assert(http_device_url("https://10.0.0.1/api"));
+  assert(http_device_url("https://172.31.0.1:443"));
+  assert(http_device_url("https://192.168.1.2"));
+  assert(!http_device_url("http://127.0.0.1"));
+  assert(!http_device_url("https://172.32.1.2"));
+  assert(!http_device_url("https://192.168.1.2.example"));
+  assert(!http_device_url("https://10.0.0.1@localhost"));
+  assert(!http_device_url("https://010.0.0.1"));
+  assert(!http_device_url("https://10.0.0.256"));
+  assert(!http_device_url("https://10.0.0.1:65536"));
   ZxRuntime r = {0};
   ZxHttpRequest q = {0};
   const char *request = "{\"op\":\"executeBinary\",\"url\":\"http://127.0.0.1:8080/a\","

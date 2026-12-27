@@ -23,6 +23,16 @@ export interface ExecuteBinaryRequest {
   body: number[];
 }
 
+export interface PinnedRequest {
+  url: string;
+  headers: Header[];
+  timeout: number;
+  maxBytes: number;
+  spkiSha256: string;
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+  body: number[];
+}
+
 export type BinaryResult =
   | TransferResult
   | { state: "bytes"; status: number; length: number }
@@ -52,6 +62,8 @@ export interface Request {
 }
 
 export declare function executeBinary(arg0: ExecuteBinaryRequest): BinaryExecuteResult;
+
+export declare function executePinned(arg0: PinnedRequest): BinaryExecuteResult;
 
 export declare function readBytes(arg0: number): BinaryResult;
 

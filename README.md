@@ -174,3 +174,23 @@ before returning. Discard an unterminated event at EOF. A zero return means
 the 8192-byte line or 65536-byte data buffer (including appended newlines)
 was exceeded. Stop processing that stream. Connection management and retry
 scheduling belong to the caller.
+
+### Pinned device requests
+
+`executePinned(request: PinnedRequest): BinaryExecuteResult` from `ziran/http/text`
+uses the same byte arrays, headers, timeout and response limit as `executeBinary`.
+Replace `localOnly` with required `spkiSha256`, the 64 lowercase hex digits of
+SHA-256 over the leaf certificate’s DER SubjectPublicKeyInfo. Supply an already
+authenticated pin. The URL must use HTTPS and a canonical RFC 1918 IPv4 literal
+or `127.0.0.1`. A port is optional. Proxies, caches and redirects are bypassed.
+Check `state === "done"` and the expected status before reading `bytes`.
+
+The `http` service wire operation `executePinned` uses hex bodies like
+`executeBinary`. Native libcurl and Android require both normal certificate
+and IP validation and a matching pin before sending HTTP data. TLS failures
+return `network`. Invalid requests and web use return `request`. No first-use
+key enrollment or custom trust store is provided.
+
+Run `python3 -B tests/pinned.py /path/to/android.jar /path/to/json.jar` from
+this module with the SDK’s existing Linux `build/libzx.a`, libcurl headers
+and a JDK. The test uses ephemeral loopback TLS certificates and JVM trust stores.

@@ -32,6 +32,12 @@ static zx_value execute_binary_entry(zx_value request) {
                    zxv_import("ziran/bytes/hex", "decodeHex"));
 }
 
+static zx_value execute_pinned_entry(zx_value request) {
+  return zxv_call3(zxv_import("./client.c", "http_execute_pinned"), request,
+                   zxv_import("ziran/bytes/hex", "encodeHex"),
+                   zxv_import("ziran/bytes/hex", "decodeHex"));
+}
+
 enum Request_method {
   GET,
   POST,
@@ -81,6 +87,16 @@ typedef struct ExecuteBinaryRequest {
   enum Request_method method;
   ZX_ARRAY double body;
 } ExecuteBinaryRequest;
+
+typedef struct PinnedRequest {
+  const char *url;
+  ZX_ARRAY Header headers;
+  double timeout;
+  double maxBytes;
+  const char *spkiSha256;
+  enum Request_method method;
+  ZX_ARRAY double body;
+} PinnedRequest;
 
 typedef union TransferResult {
   struct {
@@ -157,6 +173,8 @@ BinaryResult pollBytes(double id);
 
 BinaryResult readBytes(double id);
 
+BinaryExecuteResult executePinned(PinnedRequest request);
+
 BinaryExecuteResult executeBinary(ExecuteBinaryRequest request);
 
 static void zx_module_init(void) {
@@ -167,5 +185,6 @@ static void zx_module_init(void) {
   zxv_export("startBytes", zxv_callback(start_bytes_entry));
   zxv_export("pollBytes", zxv_callback(poll_bytes_entry));
   zxv_export("readBytes", zxv_callback(read_bytes_entry));
+  zxv_export("executePinned", zxv_callback(execute_pinned_entry));
   zxv_export("executeBinary", zxv_callback(execute_binary_entry));
 }

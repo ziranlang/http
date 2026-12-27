@@ -45,19 +45,7 @@ static inline int http_valid_url(const char *url, int browser) {
   return 1;
 }
 
-/* Literal loopback only, without DNS or alternate authority spellings. */
-static inline int http_loopback_url(const char *url) {
-  if (strncmp(url, "http://", 7)) {
-    return 0;
-  }
-  const char *tail = url + 7;
-  if (!strncmp(tail, "127.0.0.1", 9)) {
-    tail += 9;
-  } else if (!strncmp(tail, "[::1]", 5)) {
-    tail += 5;
-  } else {
-    return 0;
-  }
+static inline int http_authority_end(const char *tail) {
   if (*tail == ':') {
     tail++;
     if (*tail < '1' || *tail > '9') {
@@ -71,7 +59,48 @@ static inline int http_loopback_url(const char *url) {
       }
     } while (*tail >= '0' && *tail <= '9');
   }
-  return (!*tail || *tail == '/' || *tail == '?') && http_valid_url(url, 0);
+  return (!*tail || *tail == '/' || *tail == '?');
+}
+
+/* Literal loopback only, without DNS or alternate authority spellings. */
+static inline int http_loopback_url(const char *url) {
+  if (strncmp(url, "http://", 7)) {
+    return 0;
+  }
+  const char *tail = url + 7;
+  if (!strncmp(tail, "127.0.0.1", 9)) {
+    tail += 9;
+  } else if (!strncmp(tail, "[::1]", 5)) {
+    tail += 5;
+  } else {
+    return 0;
+  }
+  return http_valid_url(url, 0) && http_authority_end(tail);
+}
+
+/* Private IPv4 literals and the loopback fixture. Reject DNS, userinfo,
+ * abbreviated addresses, octal and ambiguous port spellings. */
+static inline int http_device_url(const char *url) {
+  if (strncmp(url, "https://", 8) || !http_valid_url(url, 0)) {
+    return 0;
+  }
+  const char *tail = url + 8;
+  unsigned ip[4] = {0};
+  for (int i = 0; i < 4; i++) {
+    if ((i && *tail++ != '.') || *tail < '0' || *tail > '9' ||
+        (*tail == '0' && tail[1] >= '0' && tail[1] <= '9')) {
+      return 0;
+    }
+    do {
+      ip[i] = ip[i] * 10 + (unsigned)(*tail++ - '0');
+      if (ip[i] > 255) {
+        return 0;
+      }
+    } while (*tail >= '0' && *tail <= '9');
+  }
+  return http_authority_end(tail) && (ip[0] == 10 || (ip[0] == 192 && ip[1] == 168) ||
+                                      (ip[0] == 172 && ip[1] >= 16 && ip[1] <= 31) ||
+                                      (ip[0] == 127 && !ip[1] && !ip[2] && ip[3] == 1));
 }
 
 static inline int http_valid_method(const char *method, int binary,

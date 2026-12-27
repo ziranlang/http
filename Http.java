@@ -10,6 +10,10 @@ import java.nio.CharBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
+import java.security.KeyStore;
+import java.security.MessageDigest;
+import java.security.cert.CertificateException;
+import java.security.cert.X509Certificate;
 import java.util.HashMap;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.Future;
@@ -18,6 +22,11 @@ import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import javax.net.ssl.HttpsURLConnection;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.TrustManager;
+import javax.net.ssl.TrustManagerFactory;
+import javax.net.ssl.X509TrustManager;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -149,8 +158,14 @@ public final class Http {
         try {
             JSONObject q = new JSONObject(request);
             String op = q.getString("op");
-            if (op.equals("start") || op.equals("startBytes") || op.equals("execute")
-                || op.equals("executeBinary")) {
+            boolean pinned = op.equals("executePinned");
+            if (pinned != q.has("spkiSha256")
+                || (pinned
+                    && (!q.getString("url").startsWith("https://")
+                        || !q.getString("spkiSha256").matches("[0-9a-f]{64}"))))
+                return error("request").toString();
+            if (pinned || op.equals("start") || op.equals("startBytes")
+                || op.equals("execute") || op.equals("executeBinary")) {
                 int requested = op.equals("startBytes") ? q.getInt("maxBytes") : 0;
                 int reserved = 0;
                 for (Transfer active : transfers.values())
@@ -173,7 +188,7 @@ public final class Http {
                     transfers.remove(id);
                     return error("capacity").toString();
                 }
-                if (op.equals("execute") || op.equals("executeBinary")) {
+                if (pinned || op.equals("execute") || op.equals("executeBinary")) {
                     try {
                         while (t.result == null) {
                             wait();
@@ -229,13 +244,48 @@ public final class Http {
             return null;
         }
     }
+    // Each pinned request gets its own TLS session cache. Keep the platform
+    // certificate checks and HttpsURLConnection's default hostname verification.
+    private static void pinServer(HttpsURLConnection connection, String hex)
+        throws java.security.GeneralSecurityException {
+        TrustManagerFactory factory =
+            TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+        factory.init((KeyStore) null);
+        X509TrustManager platform = (X509TrustManager) factory.getTrustManagers()[0];
+        byte[] expected = decodeHex(hex);
+        MessageDigest sha256 = MessageDigest.getInstance("SHA-256");
+        X509TrustManager pinned = new X509TrustManager() {
+            public X509Certificate[] getAcceptedIssuers() {
+                return platform.getAcceptedIssuers();
+            }
+            public void checkClientTrusted(X509Certificate[] chain, String auth)
+                throws CertificateException {
+                platform.checkClientTrusted(chain, auth);
+            }
+            public void checkServerTrusted(X509Certificate[] chain, String auth)
+                throws CertificateException {
+                platform.checkServerTrusted(chain, auth);
+                byte[] actual = sha256.digest(chain[0].getPublicKey().getEncoded());
+                if (!MessageDigest.isEqual(expected, actual)) {
+                    throw new CertificateException("Server key mismatch");
+                }
+            }
+        };
+        SSLContext tls = SSLContext.getInstance("TLS");
+        tls.init(null, new TrustManager[] {pinned}, null);
+        connection.setSSLSocketFactory(tls.getSocketFactory());
+    }
     private void transfer(JSONObject q, Transfer t) {
         HttpURLConnection connection = null;
         try {
-            connection = (HttpURLConnection) (q.optBoolean("localOnly", false)
+            boolean pinned = q.getString("op").equals("executePinned");
+            connection = (HttpURLConnection) (pinned || q.optBoolean("localOnly", false)
                     ? new URL(q.getString("url"))
                           .openConnection(java.net.Proxy.NO_PROXY)
                     : new URL(q.getString("url")).openConnection());
+            if (pinned) {
+                pinServer((HttpsURLConnection) connection, q.getString("spkiSha256"));
+            }
             t.connection = connection;
             if (Thread.currentThread().isInterrupted())
                 return;
@@ -254,7 +304,7 @@ public final class Http {
             }
             if (!method.equals("GET") && !method.equals("HEAD")) {
                 byte[] body;
-                if (op.equals("executeBinary"))
+                if (pinned || op.equals("executeBinary"))
                     body = decodeHex(q.getString("body"));
                 else if (q.has("bodyFile")) {
                     body = readFile(q.getString("bodyFile"));
@@ -305,7 +355,7 @@ public final class Http {
                 completeBytes(t, status, received);
                 return;
             }
-            if (op.equals("executeBinary")) {
+            if (pinned || op.equals("executeBinary")) {
                 completeBinary(t, status, received, responseHeaders(connection));
                 return;
             }

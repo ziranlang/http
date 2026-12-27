@@ -16,6 +16,12 @@ export function http_execute_binary(
   decodeHex: DecodeHex
 ): unknown;
 
+export function http_execute_pinned(
+  request: unknown,
+  encodeHex: (bytes: number[]) => string,
+  decodeHex: DecodeHex
+): unknown;
+
 export function http_poll(id: number): unknown;
 
 export function http_cancel(id: number): unknown;

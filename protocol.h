@@ -19,7 +19,7 @@ enum {
 
 typedef struct {
   int op, id, local_only;
-  char *url, *method, *body, *body_file;
+  char *url, *method, *body, *body_file, *spki;
   size_t body_length, max_bytes;
   long timeout;
   char *names[HTTP_HEADER_LIMIT], *values[HTTP_HEADER_LIMIT];

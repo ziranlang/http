@@ -1,6 +1,7 @@
 #include "protocol.h"
 #include "../host/services.h"
 #include "transport.h"
+#include "../bytes/ziran_bytes.h"
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
@@ -157,6 +158,27 @@ static ZxValue start(ZxRuntime *r, Http *h, ZxHttpRequest *q) {
   if (zx_http_transport(t->easy, q->url, CURL_HTTP_VERSION_NONE, q->local_only) !=
       CURLE_OK) {
     goto failed;
+  }
+  if (q->spki) {
+    /* libcurl accepts a padded standard base64 digest after sha256//. */
+    unsigned char digest[33] = {0};
+    char pin[53] = "sha256//";
+    for (int i = 0; i < 32; i++) {
+      digest[i] = zx_hex_digit(q->spki[2 * i]) * 16 + zx_hex_digit(q->spki[2 * i + 1]);
+    }
+    for (int i = 0; i < 33; i += 3) {
+      zx_base64url_encode_group(digest[i], digest[i + 1], digest[i + 2], 3,
+                                pin + 8 + i / 3 * 4);
+    }
+    pin[51] = '=';
+    for (int i = 8; i < 51; i++) {
+      pin[i] = pin[i] == '-' ? '+' : pin[i] == '_' ? '/' : pin[i];
+    }
+    SET(CURLOPT_PROXY, "");
+    SET(CURLOPT_FRESH_CONNECT, 1L);
+    SET(CURLOPT_FORBID_REUSE, 1L);
+    SET(CURLOPT_SSL_SESSIONID_CACHE, 0L);
+    SET(CURLOPT_PINNEDPUBLICKEY, pin);
   }
   SET(CURLOPT_TIMEOUT_MS, q->timeout);
   SET(CURLOPT_WRITEFUNCTION, receive);

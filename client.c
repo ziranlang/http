@@ -274,7 +274,13 @@ zx_value http_execute(zx_value input, zx_value byte_length) {
   return start_transfer(input, byte_length, 0, "execute");
 }
 
-zx_value http_execute_binary(zx_value input, zx_value encode_hex, zx_value decode_hex) {
+static zx_value execute_bytes(zx_value input, zx_value encode_hex, zx_value decode_hex,
+                              int pinned) {
+  zx_value pin = field(input, "spkiSha256");
+  if (pinned ? (!zxv_is_string(pin) || zxv_length(pin) != 64)
+             : !zxv_equal(pin, zxv_undefined())) {
+    return failure(zxv_string("request"));
+  }
   zx_value url = field(input, "url");
   zx_value method = field(input, "method");
   zx_value headers = field(input, "headers");
@@ -295,7 +301,12 @@ zx_value http_execute_binary(zx_value input, zx_value encode_hex, zx_value decod
     return failure(zxv_string("request"));
   }
   zx_value request = zxv_object();
-  set(request, "op", zxv_string("executeBinary"));
+  if (pinned) {
+    set(request, "op", zxv_string("executePinned"));
+    set(request, "spkiSha256", pin);
+  } else {
+    set(request, "op", zxv_string("executeBinary"));
+  }
   set(request, "localOnly", zxv_boolean(zxv_truth(field(input, "localOnly"))));
   set(request, "url", url);
   set(request, "method", method);
@@ -304,6 +315,14 @@ zx_value http_execute_binary(zx_value input, zx_value encode_hex, zx_value decod
   set(request, "timeout", timeout);
   set(request, "maxBytes", max);
   return invoke(request, decode_hex, 2);
+}
+
+zx_value http_execute_binary(zx_value input, zx_value encode_hex, zx_value decode_hex) {
+  return execute_bytes(input, encode_hex, decode_hex, 0);
+}
+
+zx_value http_execute_pinned(zx_value input, zx_value encode_hex, zx_value decode_hex) {
+  return execute_bytes(input, encode_hex, decode_hex, 1);
 }
 
 zx_value http_poll(zx_value id) {

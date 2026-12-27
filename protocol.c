@@ -27,6 +27,16 @@ int zx_http_request_with_url(ZxRuntime *r, ZxValue input, ZxHttpRequest *q,
           : !strcmp(op, "cancel")        ? HTTP_CANCEL
           : !strcmp(op, "readBytes")     ? HTTP_READ_BYTES
                                          : 0;
+  if (!strcmp(op, "executePinned")) {
+    q->op = HTTP_EXECUTE_BINARY;
+    q->spki = http_text(r, http_field(r, v, "spkiSha256"), 64);
+    if (browser_url || !q->spki || strlen(q->spki) != 64 ||
+        strspn(q->spki, "0123456789abcdef") != 64) {
+      q->op = 0;
+    }
+  } else if (http_field(r, v, "spkiSha256").type != ZX_VOID) {
+    q->op = 0;
+  }
   free(op);
   if (q->op == HTTP_CA_BUNDLE) {
     return 1;

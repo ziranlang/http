@@ -60,6 +60,7 @@ static inline void http_request_free(ZxHttpRequest *q) {
   free(q->method);
   free(q->body);
   free(q->body_file);
+  free(q->spki);
   for (size_t i = 0; i < HTTP_HEADER_LIMIT; i++) {
     free(q->names[i]);
     free(q->values[i]);
@@ -79,6 +80,9 @@ static inline int http_start_fields_with_url(ZxRuntime *r, ZxValue v, ZxHttpRequ
   }
   q->local_only = zx_truth(local);
   if (q->local_only && (!q->url || !http_loopback_url(q->url))) {
+    return 0;
+  }
+  if (q->spki && (!q->url || !http_device_url(q->url))) {
     return 0;
   }
   int binary = q->op == HTTP_START_BYTES;
