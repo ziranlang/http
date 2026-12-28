@@ -274,8 +274,9 @@ zx_value http_execute(zx_value input, zx_value byte_length) {
   return start_transfer(input, byte_length, 0, "execute");
 }
 
+/* PINNED names the service operation that takes a server key, or is null. */
 static zx_value execute_bytes(zx_value input, zx_value encode_hex, zx_value decode_hex,
-                              int pinned) {
+                              const char *pinned) {
   zx_value pin = field(input, "spkiSha256");
   if (pinned ? (!zxv_is_string(pin) || zxv_length(pin) != 64)
              : !zxv_equal(pin, zxv_undefined())) {
@@ -302,7 +303,7 @@ static zx_value execute_bytes(zx_value input, zx_value encode_hex, zx_value deco
   }
   zx_value request = zxv_object();
   if (pinned) {
-    set(request, "op", zxv_string("executePinned"));
+    set(request, "op", zxv_string(pinned));
     set(request, "spkiSha256", pin);
   } else {
     set(request, "op", zxv_string("executeBinary"));
@@ -318,11 +319,45 @@ static zx_value execute_bytes(zx_value input, zx_value encode_hex, zx_value deco
 }
 
 zx_value http_execute_binary(zx_value input, zx_value encode_hex, zx_value decode_hex) {
-  return execute_bytes(input, encode_hex, decode_hex, 0);
+  return execute_bytes(input, encode_hex, decode_hex, NULL);
 }
 
 zx_value http_execute_pinned(zx_value input, zx_value encode_hex, zx_value decode_hex) {
-  return execute_bytes(input, encode_hex, decode_hex, 1);
+  return execute_bytes(input, encode_hex, decode_hex, "executePinned");
+}
+
+zx_value http_execute_device(zx_value input, zx_value encode_hex, zx_value decode_hex) {
+  return execute_bytes(input, encode_hex, decode_hex, "executeDevice");
+}
+
+zx_value http_device_key(zx_value input, zx_value decode_hex) {
+  zx_value url = field(input, "url"), timeout = field(input, "timeout");
+  char address[HTTP_URL_LIMIT + 1];
+  if (!integer(timeout, 1, HTTP_TIMEOUT_LIMIT) ||
+      !ascii(url, address, HTTP_URL_LIMIT) || !http_device_url(address)) {
+    return failure(zxv_string("request"));
+  }
+  zx_value request = zxv_object();
+  set(request, "op", zxv_string("deviceKey"));
+  set(request, "url", url);
+  set(request, "timeout", timeout);
+  zx_value response = zxv_call1(zxv_service("http"), zxv_json_stringify(request));
+  zx_value reply = zxv_is_string(response)
+                       ? field(zxv_json_parse_safe(response), "value")
+                       : zxv_undefined();
+  zx_value error = field(reply, "error");
+  if (zxv_is_string(error)) {
+    return failure(error);
+  }
+  zx_value encoded = field(reply, "spki");
+  zx_value bytes =
+      zxv_is_string(encoded) ? zxv_call1(decode_hex, encoded) : zxv_undefined();
+  if (!zxv_is_array(bytes)) {
+    return failure(zxv_string("protocol"));
+  }
+  zx_value object = result(zxv_string("key"));
+  set(object, "spki", bytes);
+  return object;
 }
 
 zx_value http_poll(zx_value id) {

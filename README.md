@@ -188,8 +188,14 @@ Check `state === "done"` and the expected status before reading `bytes`.
 The `http` service wire operation `executePinned` uses hex bodies like
 `executeBinary`. Native libcurl and Android require both normal certificate
 and IP validation and a matching pin before sending HTTP data. TLS failures
-return `network`. Invalid requests and web use return `request`. No first-use
-key enrollment or custom trust store is provided.
+return `network`. Invalid requests and web use return `request`.
+
+Local devices such as light bridges sign their own certificates. `deviceKey({url,
+timeout})` completes a TLS handshake with one and returns its DER public key in
+`spki` without sending HTTP data. It trusts nothing: decide whether to accept the
+key, then store its SHA-256. `executeDevice(request: PinnedRequest)` works like
+`executePinned` but identifies the peer by `spkiSha256` alone, ignoring certificate
+issuer, name and expiry. Both take the same private addresses as `executePinned`.
 
 Run `python3 -B tests/pinned.py /path/to/android.jar /path/to/json.jar` from
 this module with the SDK’s existing Linux `build/libzx.a`, libcurl headers

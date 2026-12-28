@@ -7,7 +7,7 @@
 #include <stdio.h>
 
 typedef struct {
-  int id, done, oversized, binary, sync_binary, ready;
+  int id, done, oversized, binary, sync_binary, ready, key;
   CURL *easy;
   CURLcode result;
   struct curl_slist *headers;
@@ -123,10 +123,108 @@ static int read_body(ZxHttpRequest *q) {
   return 1;
 }
 
+/* Step over one DER element with the expected tag and return its content. */
+static const unsigned char *der(const unsigned char **at, const unsigned char *end,
+                                int tag, size_t *length) {
+  const unsigned char *p = *at;
+  if (end - p < 2 || *p++ != tag) {
+    return NULL;
+  }
+  size_t n = *p++;
+  if (n & 128) {
+    size_t count = n & 127;
+    if (!count || count > 3 || (size_t)(end - p) < count) {
+      return NULL;
+    }
+    for (n = 0; count; count--) {
+      n = n << 8 | *p++;
+    }
+  }
+  if (n > (size_t)(end - p)) {
+    return NULL;
+  }
+  *at = p + n;
+  *length = n;
+  return p;
+}
+
+/* SubjectPublicKeyInfo inside an X.509 certificate (RFC 5280, section 4.1). */
+static const unsigned char *certificate_key(const unsigned char *at, size_t size,
+                                            size_t *length) {
+  const unsigned char *end = at + size;
+  size_t n;
+  if (!(at = der(&at, end, 0x30, &n)) || !(at = der(&at, at + n, 0x30, &n))) {
+    return NULL;
+  }
+  end = at + n;
+  if (at < end && *at == 0xa0 && !der(&at, end, 0xa0, &n)) {
+    return NULL;
+  }
+  /* Serial number, signature algorithm, issuer, validity and subject. */
+  if (!der(&at, end, 0x02, &n)) {
+    return NULL;
+  }
+  for (int i = 0; i < 4; i++) {
+    if (!der(&at, end, 0x30, &n)) {
+      return NULL;
+    }
+  }
+  const unsigned char *key = at;
+  if (!der(&at, end, 0x30, &n)) {
+    return NULL;
+  }
+  *length = (size_t)(at - key);
+  return key;
+}
+
+/* Decode the PEM text libcurl gives for the leaf certificate, then find its key. */
+static ZxValue peer_key(ZxRuntime *r, CURL *easy) {
+  struct curl_certinfo *chain = NULL;
+  const char *pem = NULL;
+  if (curl_easy_getinfo(easy, CURLINFO_CERTINFO, &chain) == CURLE_OK && chain &&
+      chain->num_of_certs > 0) {
+    for (struct curl_slist *field = chain->certinfo[0]; field; field = field->next) {
+      if (!strncmp(field->data, "Cert:", 5)) {
+        pem = strstr(field->data, "-----BEGIN CERTIFICATE-----");
+      }
+    }
+  }
+  if (!pem) {
+    return zx_http_error(r, "network");
+  }
+  pem += strlen("-----BEGIN CERTIFICATE-----");
+  unsigned char *bytes = malloc(strlen(pem));
+  if (!bytes) {
+    zx_error("out of memory");
+  }
+  size_t size = 0;
+  unsigned held = 0, bits = 0;
+  static const char digits[] =
+      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  for (; *pem && *pem != '-' && *pem != '='; pem++) {
+    const char *digit = strchr(digits, *pem);
+    if (!digit) {
+      continue;
+    }
+    held = held << 6 | (unsigned)(digit - digits);
+    bits += 6;
+    if (bits >= 8) {
+      bits -= 8;
+      bytes[size++] = held >> bits & 255;
+    }
+  }
+  size_t length = 0;
+  const unsigned char *key = certificate_key(bytes, size, &length);
+  ZxValue reply = zx_http_key_result(r, key, length);
+  free(bytes);
+  return reply;
+}
+
 static ZxValue start(ZxRuntime *r, Http *h, ZxHttpRequest *q) {
   if (q->body_file && !read_body(q)) {
     return zx_http_error(r, "file");
   }
+  const char *method = q->op == HTTP_DEVICE_KEY ? "GET" : q->method;
   Transfer *t = NULL;
   size_t reserved = 0;
   for (int i = 0; i < HTTP_CAPACITY; i++) {
@@ -148,6 +246,7 @@ static ZxValue start(ZxRuntime *r, Http *h, ZxHttpRequest *q) {
     return zx_http_error(r, "network");
   }
   t->limit = q->max_bytes;
+  t->key = q->op == HTTP_DEVICE_KEY;
   t->binary = binary;
   t->sync_binary = q->op == HTTP_EXECUTE_BINARY;
 #define SET(option, value)                                                             \
@@ -174,11 +273,23 @@ static ZxValue start(ZxRuntime *r, Http *h, ZxHttpRequest *q) {
     for (int i = 8; i < 51; i++) {
       pin[i] = pin[i] == '-' ? '+' : pin[i] == '_' ? '/' : pin[i];
     }
+    SET(CURLOPT_PINNEDPUBLICKEY, pin);
+  }
+  if (q->spki || t->key) {
     SET(CURLOPT_PROXY, "");
     SET(CURLOPT_FRESH_CONNECT, 1L);
     SET(CURLOPT_FORBID_REUSE, 1L);
     SET(CURLOPT_SSL_SESSIONID_CACHE, 0L);
-    SET(CURLOPT_PINNEDPUBLICKEY, pin);
+  }
+  if (q->device || t->key) {
+    /* Local devices sign their own certificates. The pinned key identifies a
+     * request's peer; reading a key sends no HTTP data. */
+    SET(CURLOPT_SSL_VERIFYPEER, 0L);
+    SET(CURLOPT_SSL_VERIFYHOST, 0L);
+  }
+  if (t->key) {
+    SET(CURLOPT_CONNECT_ONLY, 1L);
+    SET(CURLOPT_CERTINFO, 1L);
   }
   SET(CURLOPT_TIMEOUT_MS, q->timeout);
   SET(CURLOPT_WRITEFUNCTION, receive);
@@ -186,15 +297,15 @@ static ZxValue start(ZxRuntime *r, Http *h, ZxHttpRequest *q) {
   SET(CURLOPT_PRIVATE, t);
   SET(CURLOPT_ACCEPT_ENCODING, "");
   SET(CURLOPT_USERAGENT, "waozi-http/1.0");
-  if (!strcmp(q->method, "HEAD")) {
+  if (!strcmp(method, "HEAD")) {
     SET(CURLOPT_NOBODY, 1L);
-  } else if (strcmp(q->method, "GET")) {
+  } else if (strcmp(method, "GET")) {
     t->upload = q->body;
     q->body = NULL;
     SET(CURLOPT_POSTFIELDS, t->upload);
     SET(CURLOPT_POSTFIELDSIZE_LARGE, (curl_off_t)q->body_length);
   }
-  SET(CURLOPT_CUSTOMREQUEST, q->method);
+  SET(CURLOPT_CUSTOMREQUEST, method);
   for (size_t i = 0; i < q->header_count; i++) {
     size_t n = strlen(q->names[i]) + strlen(q->values[i]) + 3;
     char *line = malloc(n);
@@ -290,9 +401,12 @@ static ZxValue call(ZxRuntime *r, void *state, ZxValue request) {
     return zx_http_error(r, "no_bundle");
   }
   if (q.op == HTTP_START || q.op == HTTP_START_BYTES || q.op == HTTP_EXECUTE ||
-      q.op == HTTP_EXECUTE_BINARY) {
+      q.op == HTTP_EXECUTE_BINARY || q.op == HTTP_DEVICE_KEY) {
     ZxValue reply = start(r, h, &q);
-    int wait_id = q.op == HTTP_EXECUTE || q.op == HTTP_EXECUTE_BINARY ? q.id : 0;
+    int wait_id =
+        q.op == HTTP_EXECUTE || q.op == HTTP_EXECUTE_BINARY || q.op == HTTP_DEVICE_KEY
+            ? q.id
+            : 0;
     zx_http_request_free(&q);
     if (!wait_id) {
       return reply;
@@ -345,6 +459,13 @@ static ZxValue call(ZxRuntime *r, void *state, ZxValue request) {
   }
   long status = 0;
   curl_easy_getinfo(t->easy, CURLINFO_RESPONSE_CODE, &status);
+  if (t->key) {
+    ZxValue reply = t->result == CURLE_OPERATION_TIMEDOUT ? zx_http_error(r, "timeout")
+                    : t->result != CURLE_OK               ? zx_http_error(r, "network")
+                                                          : peer_key(r, t->easy);
+    clear(h, t);
+    return reply;
+  }
   if (t->sync_binary) {
     ZxValue reply =
         t->oversized                            ? zx_http_error(r, "size")

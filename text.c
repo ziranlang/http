@@ -38,6 +38,17 @@ static zx_value execute_pinned_entry(zx_value request) {
                    zxv_import("ziran/bytes/hex", "decodeHex"));
 }
 
+static zx_value execute_device_entry(zx_value request) {
+  return zxv_call3(zxv_import("./client.c", "http_execute_device"), request,
+                   zxv_import("ziran/bytes/hex", "encodeHex"),
+                   zxv_import("ziran/bytes/hex", "decodeHex"));
+}
+
+static zx_value device_key_entry(zx_value request) {
+  return zxv_call2(zxv_import("./client.c", "http_device_key"), request,
+                   zxv_import("ziran/bytes/hex", "decodeHex"));
+}
+
 enum Request_method {
   GET,
   POST,
@@ -50,6 +61,10 @@ enum Request_method {
 
 enum Result_state {
   done,
+};
+
+enum Failure_state {
+  error,
 };
 
 typedef struct Header {
@@ -98,6 +113,25 @@ typedef struct PinnedRequest {
   ZX_ARRAY double body;
 } PinnedRequest;
 
+typedef struct DeviceKeyRequest {
+  const char *url;
+  double timeout;
+} DeviceKeyRequest;
+
+typedef union DeviceKeyResult {
+  struct {
+    enum { key } state;
+
+    ZX_ARRAY double spki;
+  } u0;
+
+  struct {
+    enum Failure_state state;
+
+    const char *error;
+  } u1;
+} DeviceKeyResult;
+
 typedef union TransferResult {
   struct {
     enum { started } state;
@@ -114,7 +148,7 @@ typedef union TransferResult {
   } u7;
 
   struct {
-    enum { error } state;
+    enum Failure_state state;
 
     const char *error;
   } u10;
@@ -175,6 +209,10 @@ BinaryResult readBytes(double id);
 
 BinaryExecuteResult executePinned(PinnedRequest request);
 
+DeviceKeyResult deviceKey(DeviceKeyRequest request);
+
+BinaryExecuteResult executeDevice(PinnedRequest request);
+
 BinaryExecuteResult executeBinary(ExecuteBinaryRequest request);
 
 static void zx_module_init(void) {
@@ -186,5 +224,7 @@ static void zx_module_init(void) {
   zxv_export("pollBytes", zxv_callback(poll_bytes_entry));
   zxv_export("readBytes", zxv_callback(read_bytes_entry));
   zxv_export("executePinned", zxv_callback(execute_pinned_entry));
+  zxv_export("deviceKey", zxv_callback(device_key_entry));
+  zxv_export("executeDevice", zxv_callback(execute_device_entry));
   zxv_export("executeBinary", zxv_callback(execute_binary_entry));
 }

@@ -158,13 +158,13 @@ public final class Http {
         try {
             JSONObject q = new JSONObject(request);
             String op = q.getString("op");
-            boolean pinned = op.equals("executePinned");
+            boolean key = op.equals("deviceKey");
+            boolean pinned = op.equals("executePinned") || op.equals("executeDevice");
             if (pinned != q.has("spkiSha256")
-                || (pinned
-                    && (!q.getString("url").startsWith("https://")
-                        || !q.getString("spkiSha256").matches("[0-9a-f]{64}"))))
+                || ((pinned || key) && !q.getString("url").startsWith("https://"))
+                || (pinned && !q.getString("spkiSha256").matches("[0-9a-f]{64}")))
                 return error("request").toString();
-            if (pinned || op.equals("start") || op.equals("startBytes")
+            if (pinned || key || op.equals("start") || op.equals("startBytes")
                 || op.equals("execute") || op.equals("executeBinary")) {
                 int requested = op.equals("startBytes") ? q.getInt("maxBytes") : 0;
                 int reserved = 0;
@@ -182,13 +182,19 @@ public final class Http {
                         complete(t, error("timeout"));
                         stop(t);
                     }, q.getInt("timeout"), TimeUnit.MILLISECONDS);
-                    t.task = workers.submit(() -> transfer(q, t));
+                    t.task = workers.submit(() -> {
+                        if (key)
+                            readKey(q, t);
+                        else
+                            transfer(q, t);
+                    });
                 } catch (RuntimeException failure) {
                     stop(t);
                     transfers.remove(id);
                     return error("capacity").toString();
                 }
-                if (pinned || op.equals("execute") || op.equals("executeBinary")) {
+                if (pinned || key || op.equals("execute")
+                    || op.equals("executeBinary")) {
                     try {
                         while (t.result == null) {
                             wait();
@@ -275,15 +281,86 @@ public final class Http {
         tls.init(null, new TrustManager[] {pinned}, null);
         connection.setSSLSocketFactory(tls.getSocketFactory());
     }
+    /**
+     * Local devices sign their own certificates. Keep the leaf certificate, and
+     * when a key is expected accept only a certificate holding exactly that key.
+     */
+    private static X509Certificate[] trustDevice(HttpsURLConnection connection,
+        String hex) throws java.security.GeneralSecurityException {
+        byte[] expected = hex == null ? null : decodeHex(hex);
+        X509Certificate[] leaf = new X509Certificate[1];
+        X509TrustManager device = new X509TrustManager() {
+            public X509Certificate[] getAcceptedIssuers() {
+                return new X509Certificate[0];
+            }
+            public void checkClientTrusted(X509Certificate[] chain, String auth)
+                throws CertificateException {
+                throw new CertificateException("Not a server");
+            }
+            public void checkServerTrusted(X509Certificate[] chain, String auth)
+                throws CertificateException {
+                leaf[0] = chain[0];
+                if (expected == null)
+                    return;
+                try {
+                    byte[] actual = MessageDigest.getInstance("SHA-256").digest(
+                        chain[0].getPublicKey().getEncoded());
+                    if (MessageDigest.isEqual(expected, actual))
+                        return;
+                } catch (java.security.NoSuchAlgorithmException missing) {
+                    throw new CertificateException(missing);
+                }
+                throw new CertificateException("Server key mismatch");
+            }
+        };
+        SSLContext tls = SSLContext.getInstance("TLS");
+        tls.init(null, new TrustManager[] {device}, null);
+        connection.setSSLSocketFactory(tls.getSocketFactory());
+        // The certificate check above decides which peer may answer.
+        connection.setHostnameVerifier((host, session) -> true);
+        return leaf;
+    }
+    /**
+     * Complete a TLS handshake and return the peer's public key, sending no request.
+     */
+    private void readKey(JSONObject q, Transfer t) {
+        HttpsURLConnection connection = null;
+        try {
+            connection = (HttpsURLConnection) new URL(q.getString("url"))
+                             .openConnection(java.net.Proxy.NO_PROXY);
+            X509Certificate[] leaf = trustDevice(connection, null);
+            t.connection = connection;
+            connection.setConnectTimeout(q.getInt("timeout"));
+            connection.setReadTimeout(q.getInt("timeout"));
+            connection.connect();
+            byte[] key = leaf[0].getPublicKey().getEncoded();
+            StringBuilder encoded = new StringBuilder(key.length * 2);
+            for (byte value : key)
+                encoded.append(HEX.charAt((value & 255) >>> 4))
+                    .append(HEX.charAt(value & 15));
+            complete(t, state("key").put("spki", encoded.toString()));
+        } catch (java.net.SocketTimeoutException failure) {
+            complete(t, error("timeout"));
+        } catch (Exception failure) {
+            complete(t, error("network"));
+        } finally {
+            if (connection != null)
+                connection.disconnect();
+            t.connection = null;
+        }
+    }
     private void transfer(JSONObject q, Transfer t) {
         HttpURLConnection connection = null;
         try {
-            boolean pinned = q.getString("op").equals("executePinned");
+            boolean device = q.getString("op").equals("executeDevice");
+            boolean pinned = device || q.getString("op").equals("executePinned");
             connection = (HttpURLConnection) (pinned || q.optBoolean("localOnly", false)
                     ? new URL(q.getString("url"))
                           .openConnection(java.net.Proxy.NO_PROXY)
                     : new URL(q.getString("url")).openConnection());
-            if (pinned) {
+            if (device) {
+                trustDevice((HttpsURLConnection) connection, q.getString("spkiSha256"));
+            } else if (pinned) {
                 pinServer((HttpsURLConnection) connection, q.getString("spkiSha256"));
             }
             t.connection = connection;

@@ -33,6 +33,15 @@ export interface PinnedRequest {
   body: number[];
 }
 
+export interface DeviceKeyRequest {
+  url: string;
+  timeout: number;
+}
+
+export type DeviceKeyResult =
+  | { state: "key"; spki: number[] }
+  | { state: "error"; error: string };
+
 export type BinaryResult =
   | TransferResult
   | { state: "bytes"; status: number; length: number }
@@ -64,6 +73,10 @@ export interface Request {
 export declare function executeBinary(arg0: ExecuteBinaryRequest): BinaryExecuteResult;
 
 export declare function executePinned(arg0: PinnedRequest): BinaryExecuteResult;
+
+export declare function deviceKey(arg0: DeviceKeyRequest): DeviceKeyResult;
+
+export declare function executeDevice(arg0: PinnedRequest): BinaryExecuteResult;
 
 export declare function readBytes(arg0: number): BinaryResult;
 

@@ -6,6 +6,8 @@ export {
   pollBytes,
   readBytes,
   executePinned,
+  deviceKey,
+  executeDevice,
   executeBinary
 } from "./text.c";
 export type {
@@ -13,6 +15,8 @@ export type {
   BinaryRequest,
   Request,
   PinnedRequest,
+  DeviceKeyRequest,
+  DeviceKeyResult,
   ExecuteBinaryRequest,
   Result,
   BinaryResult,

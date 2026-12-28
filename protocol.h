@@ -13,12 +13,13 @@ enum {
   HTTP_EXECUTE,
   HTTP_CA_BUNDLE,
   HTTP_EXECUTE_BINARY,
+  HTTP_DEVICE_KEY,
   HTTP_CAPACITY = 8,
   HTTP_BYTES_RESERVED = 2 * HTTP_BYTES_LIMIT
 };
 
 typedef struct {
-  int op, id, local_only;
+  int op, id, local_only, device;
   char *url, *method, *body, *body_file, *spki;
   size_t body_length, max_bytes;
   long timeout;
@@ -36,6 +37,7 @@ ZxValue zx_http_text_result(ZxRuntime *, long, const char *, size_t, ZxValue hea
 ZxValue zx_http_bytes_ready(ZxRuntime *, long, size_t);
 ZxValue zx_http_bytes_part(ZxRuntime *, const char *, size_t, int);
 ZxValue zx_http_binary_result(ZxRuntime *, long, const char *, size_t, ZxValue);
+ZxValue zx_http_key_result(ZxRuntime *, const unsigned char *, size_t);
 ZxValue zx_http_value(ZxRuntime *, ZxValue reply);
 ZxValue zx_http_bytes_part_value(ZxRuntime *, const char *, size_t, int);
 ZxValue zx_http_hex_part_value(ZxRuntime *, ZxValue reply);

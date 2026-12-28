@@ -22,6 +22,14 @@ export function http_execute_pinned(
   decodeHex: DecodeHex
 ): unknown;
 
+export function http_execute_device(
+  request: unknown,
+  encodeHex: (bytes: number[]) => string,
+  decodeHex: DecodeHex
+): unknown;
+
+export function http_device_key(request: unknown, decodeHex: DecodeHex): unknown;
+
 export function http_poll(id: number): unknown;
 
 export function http_cancel(id: number): unknown;

@@ -58,6 +58,17 @@ def exercise(command, trusted, wrong_host):
                 cases += [dict(request, spkiSha256='0' * 64),
                           dict(request, url=url + '/redirect'),
                           dict(request, spkiSha256=''), dict(request, op='execute')]
+            # Device operations ignore certificate trust and names, never the key.
+            read = dict(op='deviceKey', url=url, timeout=4000)
+            device = dict(request, op='executeDevice')
+            cases += [read, device, dict(device, spkiSha256='0' * 64),
+                      dict(device, url=url + '/redirect'), dict(device, spkiSha256=''),
+                      dict(read, spkiSha256=pin),
+                      dict(read, url=url.replace('https', 'http'))]
+            # The C layer refuses other addresses before Android's Java host runs.
+            native = command[0] != 'java'
+            if native:
+                cases.append(dict(read, url='https://192.0.2.1/'))
             env = dict(os.environ, HTTPS_PROXY='http://127.0.0.1:1',
                        https_proxy='http://127.0.0.1:1', no_proxy='', NO_PROXY='')
             env.pop('FIXTURE_CA', None)
@@ -67,12 +78,14 @@ def exercise(command, trusted, wrong_host):
         finally:
             server.shutdown()
             worker.join()
-        expected = [200, 'network', 307, 'request', 'request'] if success else ['network']
-        assert [r.get('status', r.get('error')) for r in replies] == expected, replies
+        first = [200, 'network', 307, 'request', 'request'] if success else ['network']
+        expected = first + ['key', 200, 'network', 307] + ['request'] * (4 if native else 3)
+        assert [r.get('status', r.get('error', r['state'])) for r in replies] == expected, replies
         if success:
             assert replies[0]['body'] == b'{}'.hex()
-        assert server.lines == ([b'PUT /secret HTTP/1.1\r\n', b'PUT /redirect HTTP/1.1\r\n']
-                                if success else []), server.lines
+        assert replies[len(first)]['spki'] == spki.hex(), replies[len(first)]
+        sent = [b'PUT /secret HTTP/1.1\r\n', b'PUT /redirect HTTP/1.1\r\n']
+        assert server.lines == sent * (2 if success else 1), server.lines
         assert server.bodies == [b'{"test":1}'] * len(server.lines)
 
 
@@ -91,7 +104,8 @@ with tempfile.TemporaryDirectory() as tmp:
         run('openssl', 'req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:P-256',
             '-nodes', '-days', '1', '-subj', '/CN=fixture', '-addext', f'subjectAltName=IP:{ip}',
             '-keyout', key, '-out', cert)
-        pin = hashlib.sha256(run('openssl', 'pkey', '-in', key, '-pubout', '-outform', 'DER')).hexdigest()
+        spki = run('openssl', 'pkey', '-in', key, '-pubout', '-outform', 'DER')
+        pin = hashlib.sha256(spki).hexdigest()
         run('keytool', '-importcert', '-noprompt', '-file', cert, '-keystore', store,
             '-storepass', 'fixture')
         for trust in (True, False):
@@ -101,4 +115,4 @@ with tempfile.TemporaryDirectory() as tmp:
             if trust:
                 java += [f'-Djavax.net.ssl.trustStore={store}', '-Djavax.net.ssl.trustStorePassword=fixture']
             exercise(java + ['Pinned'], trust, wrong)
-    print('Native and JVM loopback pin, chain, IP, direct connection and redirects passed')
+    print('Native and JVM loopback pin, chain, IP, device key, direct connection and redirects passed')

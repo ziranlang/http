@@ -27,7 +27,13 @@ int zx_http_request_with_url(ZxRuntime *r, ZxValue input, ZxHttpRequest *q,
           : !strcmp(op, "cancel")        ? HTTP_CANCEL
           : !strcmp(op, "readBytes")     ? HTTP_READ_BYTES
                                          : 0;
-  if (!strcmp(op, "executePinned")) {
+  if (!strcmp(op, "deviceKey")) {
+    q->op = HTTP_DEVICE_KEY;
+  }
+  /* A device request trusts only its key. A pinned request also requires a
+   * certificate the system trusts. */
+  q->device = !strcmp(op, "executeDevice");
+  if (q->device || !strcmp(op, "executePinned")) {
     q->op = HTTP_EXECUTE_BINARY;
     q->spki = http_text(r, http_field(r, v, "spkiSha256"), 64);
     if (browser_url || !q->spki || strlen(q->spki) != 64 ||
@@ -43,6 +49,16 @@ int zx_http_request_with_url(ZxRuntime *r, ZxValue input, ZxHttpRequest *q,
   }
   if (!q->op) {
     return 0;
+  }
+  if (q->op == HTTP_DEVICE_KEY) {
+    ZxValue timeout = http_field(r, v, "timeout");
+    q->url = http_text(r, http_field(r, v, "url"), HTTP_URL_LIMIT);
+    if (browser_url || !q->url || !http_device_url(q->url) ||
+        !http_integer(timeout, 1, HTTP_TIMEOUT_LIMIT)) {
+      return 0;
+    }
+    q->timeout = (long)timeout.number;
+    return 1;
   }
   if (q->op != HTTP_START && q->op != HTTP_START_BYTES && q->op != HTTP_EXECUTE &&
       q->op != HTTP_EXECUTE_BINARY) {
@@ -215,6 +231,15 @@ ZxValue zx_http_binary_result(ZxRuntime *r, long status, const char *body, size_
                     zx_utf8(r, "headers")};
   ZxValue values[] = {zx_utf8(r, "done"), zx_number(status), text, headers};
   return zx_http_wire(r, zx_object(r, keys, values, 4));
+}
+
+ZxValue zx_http_key_result(ZxRuntime *r, const unsigned char *spki, size_t length) {
+  if (!spki || !length) {
+    return zx_http_error(r, "network");
+  }
+  ZxValue keys[] = {zx_utf8(r, "state"), zx_utf8(r, "spki")};
+  ZxValue values[] = {zx_utf8(r, "key"), hex_text(r, (const char *)spki, length)};
+  return zx_http_wire(r, zx_object(r, keys, values, 2));
 }
 
 ZxValue zx_http_value(ZxRuntime *r, ZxValue reply) {

@@ -1,7 +1,7 @@
 # Changelog
 
 ## [Unreleased]
-- Verify a local HTTPS device’s pinned public key before sending a direct request on native and Android.
+- Verify a local HTTPS device’s pinned public key before sending a direct request on native and Android. Read a self-signed device’s key with `deviceKey` and send to it with `executeDevice`.
 - Allow explicit User-Agent headers on native and Android binary requests made with `executeBinary`.
 - Parse fragmented server-sent events in C99 and select native HTTP versions through the transport header.
 
