@@ -24,6 +24,7 @@ const pages = {
     "200 hello,404 none,200 hello",
     '{"state":"bytes","status":200,"length":76800}',
     "9792000",
+    "PASS HTTP byte transfers",
     'cancelled {"state":"error","error":"unknown"}'
   ],
   blocking: ["[104,105]"]
@@ -57,6 +58,14 @@ try {
     await page.route("**/*", async (route) => {
       const url = new URL(route.request().url());
       const file = path.join(scratch, url.pathname);
+      const chunk = /^\/chunks\/(0|1|32767|32768|32769)$/.exec(url.pathname);
+      if (chunk) {
+        const bytes = Buffer.from(
+          Array.from({ length: Number(chunk[1]) }, (_, i) => i % 251)
+        );
+        await route.fulfill({ body: bytes });
+        return;
+      }
       const body = {
         "/text": () => "hello",
         "/echo": () => route.request().postDataBuffer(),

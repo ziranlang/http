@@ -1,5 +1,7 @@
 import { cancel, poll, pollBytes, readBytes, start, startBytes } from "./text";
 
+import { begin, checkCancel, checkTransfer, sizes } from "./tests/transfer";
+
 const base = { headers: [], timeout: 5000, maxBytes: 100000 };
 
 function wait<T extends { state: string }>(id: number, look: (id: number) => T) {
@@ -46,9 +48,18 @@ async function main() {
     last = part.last;
   }
   console.log(sum);
+  const origin = host + "chunks";
+  checkCancel(origin, false);
+  for (const length of sizes) {
+    const id = begin(origin, length, false);
+    checkTransfer(id, length, await wait(id, pollBytes));
+  }
+  console.log("PASS HTTP byte transfers");
   const dropped = start({ ...base, url: host + "text", method: "GET", body: "" });
   if (dropped.state === "started") {
     console.log(cancel(dropped.id).state, JSON.stringify(poll(dropped.id)));
   }
+  begin(origin, 1, false);
 }
+
 main();
