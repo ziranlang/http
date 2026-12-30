@@ -45,7 +45,14 @@ try {
     const page = await browser.newPage();
     const lines = [];
     const errors = [];
-    page.on("console", (message) => lines.push(message.text()));
+    // The intentional 404 also produces a browser diagnostic. Count only app
+    // output when deciding whether the last cancellation check has arrived.
+    page.on("console", (message) => {
+      const line = message.text();
+      if (!line.startsWith("Failed to load resource")) {
+        lines.push(line);
+      }
+    });
     page.on("pageerror", (error) => errors.push(error.stack));
     await page.route("**/*", async (route) => {
       const url = new URL(route.request().url());
@@ -68,10 +75,7 @@ try {
       await page.waitForTimeout(100);
     }
     assert.deepEqual(errors, []);
-    assert.deepEqual(
-      lines.filter((line) => !line.startsWith("Failed to load resource")),
-      expected
-    );
+    assert.deepEqual(lines, expected);
     await page.close();
     console.log(`PASS ${name}`);
   }
