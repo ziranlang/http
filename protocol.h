@@ -40,6 +40,8 @@ ZxValue zx_http_binary_result(ZxRuntime *, long, const char *, size_t, ZxValue);
 ZxValue zx_http_key_result(ZxRuntime *, const unsigned char *, size_t);
 ZxValue zx_http_value(ZxRuntime *, ZxValue reply);
 ZxValue zx_http_bytes_part_value(ZxRuntime *, const char *, size_t, int);
+ZxValue zx_http_read_part(ZxRuntime *, int ready, const char *body, size_t length,
+                          size_t *cursor, int values, int *last);
 ZxValue zx_http_hex_part_value(ZxRuntime *, ZxValue reply);
 int zx_http_utf8(const unsigned char *, size_t);
 #endif

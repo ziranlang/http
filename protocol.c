@@ -274,6 +274,24 @@ ZxValue zx_http_bytes_part_value(ZxRuntime *r, const char *bytes, size_t length,
   return part_value(r, byte_array(r, (const unsigned char *)bytes, length), last);
 }
 
+/* The transport owns the buffer until the final reply has copied its bytes. */
+ZxValue zx_http_read_part(ZxRuntime *r, int ready, const char *body, size_t length,
+                          size_t *cursor, int values, int *last) {
+  *last = 0;
+  if (!ready || *cursor > length || (length && !body)) {
+    ZxValue error = zx_http_error(r, ready ? "protocol" : "not_ready");
+    return values ? zx_http_value(r, error) : error;
+  }
+  size_t remaining = length - *cursor;
+  size_t size = remaining < HTTP_BYTES_PART ? remaining : HTTP_BYTES_PART;
+  const char *part = size ? body + *cursor : "";
+  *last = size == remaining;
+  ZxValue reply = values ? zx_http_bytes_part_value(r, part, size, *last)
+                         : zx_http_bytes_part(r, part, size, *last);
+  *cursor += size;
+  return reply;
+}
+
 static int named_state(ZxValue state, const char *name) {
   size_t length = strlen(name);
   if (state.type != ZX_STRING || state.heap->length != length) {

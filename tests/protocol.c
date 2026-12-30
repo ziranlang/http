@@ -19,7 +19,45 @@ static int text_is(ZxValue value, const char *text) {
   return 1;
 }
 
+static void check_parts(size_t length, int values) {
+  ZxRuntime r = {0};
+  unsigned char data[HTTP_BYTES_PART + 1];
+  for (size_t i = 0; i < length; i++) {
+    data[i] = (unsigned char)(i + 17);
+  }
+  size_t cursor = 0;
+  int last = 1;
+  ZxValue reply = zx_http_read_part(&r, 0, NULL, length, &cursor, values, &last);
+  if (!values) {
+    reply = zx_http_value(&r, reply);
+  }
+  assert(text_is(field(&r, reply, "error"), "not_ready") && !last && !cursor);
+  do {
+    size_t start = cursor;
+    reply = zx_http_read_part(&r, 1, length ? (const char *)data : NULL, length,
+                              &cursor, values, &last);
+    if (!values) {
+      reply = zx_http_hex_part_value(&r, reply);
+    }
+    ZxValue bytes = field(&r, reply, "bytes");
+    assert(bytes.type == ZX_ARRAY && bytes.heap->length == cursor - start);
+    assert(cursor <= length && last == (cursor == length));
+    assert(last || cursor - start == HTTP_BYTES_PART);
+    assert(field(&r, reply, "last").number == last);
+    for (size_t i = start; i < cursor; i++) {
+      assert(bytes.heap->items[i - start].number == data[i]);
+    }
+  } while (!last);
+  zx_dispose(&r);
+}
+
 int main(void) {
+  for (int values = 0; values <= 1; values++) {
+    check_parts(0, values);
+    check_parts(HTTP_BYTES_PART - 1, values);
+    check_parts(HTTP_BYTES_PART, values);
+    check_parts(HTTP_BYTES_PART + 1, values);
+  }
   assert(http_device_url("https://10.0.0.1/api"));
   assert(http_device_url("https://172.31.0.1:443"));
   assert(http_device_url("https://192.168.1.2"));

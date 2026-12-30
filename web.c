@@ -160,17 +160,9 @@ static ZxValue start(ZxRuntime *r, ZxHttpRequest *q) {
 }
 
 static ZxValue read_bytes(ZxRuntime *r, Transfer *transfer, int values) {
-  if (!transfer->ready) {
-    ZxValue error = zx_http_error(r, "not_ready");
-    return values ? zx_http_value(r, error) : error;
-  }
-  size_t remaining = transfer->length - transfer->cursor;
-  size_t size = remaining < HTTP_BYTES_PART ? remaining : HTTP_BYTES_PART;
-  const char *body = transfer->body ? transfer->body + transfer->cursor : "";
-  int last = size == remaining;
-  ZxValue reply = values ? zx_http_bytes_part_value(r, body, size, last)
-                         : zx_http_bytes_part(r, body, size, last);
-  transfer->cursor += size;
+  int last;
+  ZxValue reply = zx_http_read_part(r, transfer->ready, transfer->body,
+                                    transfer->length, &transfer->cursor, values, &last);
   if (last) {
     release(transfer);
   }

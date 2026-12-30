@@ -348,17 +348,9 @@ static Transfer *find(Http *h, int id) {
 }
 
 static ZxValue read_part(ZxRuntime *r, Http *h, Transfer *t, int values) {
-  if (!t->ready) {
-    ZxValue error = zx_http_error(r, "not_ready");
-    return values ? zx_http_value(r, error) : error;
-  }
-  size_t available = t->length - t->cursor;
-  size_t size = available < HTTP_BYTES_PART ? available : HTTP_BYTES_PART;
-  int last = size == available;
-  const char *part = size ? t->body + t->cursor : "";
-  ZxValue reply = values ? zx_http_bytes_part_value(r, part, size, last)
-                         : zx_http_bytes_part(r, part, size, last);
-  t->cursor += size;
+  int last;
+  ZxValue reply =
+      zx_http_read_part(r, t->ready, t->body, t->length, &t->cursor, values, &last);
   if (last) {
     clear(h, t);
   }
