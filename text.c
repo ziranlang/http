@@ -1,4 +1,23 @@
 #include <ziran_value.h>
+#include "http-date.h"
+
+static zx_value date_entry(zx_value text, zx_value last_year) {
+  char bytes[33];
+  double end = zxv_as_number(last_year);
+  if (!zxv_is_string(text) || zxv_length(text) > sizeof(bytes) ||
+      !(end >= 1970 && end <= 9999) || end != (int)end) {
+    return zxv_number(-1);
+  }
+  size_t n = (size_t)zxv_length(text);
+  for (size_t i = 0; i < n; ++i) {
+    unsigned unit = (unsigned)zxv_char_code(text, i);
+    if (unit > 127) {
+      return zxv_number(-1);
+    }
+    bytes[i] = (char)unit;
+  }
+  return zxv_number((double)zx_http_date_seconds(bytes, n, (int)end));
+}
 
 /* Imported where it is called, so that a program leaves out what it does not call. */
 static zx_value start_entry(zx_value request) {
@@ -195,6 +214,8 @@ typedef union BinaryExecuteResult {
   TransferResult u6;
 } BinaryExecuteResult;
 
+double dateSeconds(const char *text, double lastYear);
+
 Result start(Request request);
 
 Result poll(double id);
@@ -217,6 +238,7 @@ BinaryExecuteResult executeBinary(ExecuteBinaryRequest request);
 
 static void zx_module_init(void) {
   zxv_declared_public();
+  zxv_export("dateSeconds", zxv_callback(date_entry));
   zxv_export("start", zxv_callback(start_entry));
   zxv_export("poll", zxv_callback(poll_entry));
   zxv_export("cancel", zxv_callback(cancel_entry));

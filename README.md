@@ -1,5 +1,18 @@
 # HTTP
 
+`dateSeconds(text, lastYear)` reads IMF-fixdate, RFC 850 and asctime dates
+after header whitespace has been removed. It returns Unix seconds from 1970
+through 9999, or −1 for invalid dates, times or weekdays. For two-digit
+years supply the inclusive end of the hundred-year window, typically the
+current year plus 50. The caller owns the clock.
+
+The length-delimited C99 reader in `http-date.h` uses the BSD-licensed
+`ziran/time` Gregorian core and the [HTTP date grammar](https://www.rfc-editor.org/rfc/rfc9110.html#section-5.6.7).
+We reviewed [curl’s date parser](https://github.com/curl/curl/blob/master/lib/parsedate.c)
+(curl license) and `httpdate` 1.x (MIT or Apache-2.0). The shared reader
+needs fixed field widths, weekday checks and no host time zone or `time_t`.
+No third-party parser source is included.
+
 Import `start`, `poll` and `cancel` from `modules/http/text`. This module
 transfers UTF-8 request and response bodies without blocking the application on
 network IO. It has no UI or account dependency.

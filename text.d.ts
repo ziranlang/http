@@ -88,3 +88,5 @@ export declare function cancel(arg0: number): Result;
 export declare function poll(arg0: number): Result;
 
 export declare function start(arg0: Request): Result;
+
+export declare function dateSeconds(arg0: string, arg1: number): number;
