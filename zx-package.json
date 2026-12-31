@@ -27,6 +27,7 @@
       "http-date.h",
       "transport.h",
       "sse.h",
+      "sse-stream.h",
       "protocol.h",
       "multipart.h",
       "request.h",

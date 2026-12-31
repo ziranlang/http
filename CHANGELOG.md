@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- Decode large server-sent events incrementally in C99 or parse a complete byte array with `parseEvents`.
 - Parse all three HTTP date forms as Unix seconds with an explicit two-digit year window.
 - Verify a local HTTPS device’s pinned public key before sending a direct request on native and Android. Read a self-signed device’s key with `deviceKey` and send to it with `executeDevice`.
 - Allow explicit User-Agent headers on native and Android binary requests made with `executeBinary`.

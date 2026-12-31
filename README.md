@@ -188,6 +188,26 @@ the 8192-byte line or 65536-byte data buffer (including appended newlines)
 was exceeded. Stop processing that stream. Connection management and retry
 scheduling belong to the caller.
 
+For larger frames, zero-initialize `ZxSseStream` from `sse-stream.h`. Start
+`at` at zero for each chunk and call `zx_sse_next(&stream, bytes, size, &at)`
+until it returns `ZX_SSE_MORE`. `ZX_SSE_READY` exposes one event until the next
+call. The last ID persists, and `has_retry` reports a digits-only 64-bit delay
+on that event. Check `zx_sse_finish` at EOF. Negative status means invalid
+UTF-8 or allocation failure. Always call `zx_sse_dispose` when done, including
+on cancellation. Memory grows with the longest line and event, so apply any
+service-specific wire limit before feeding the decoder.
+
+For a complete byte array, `parseEvents({bytes})` in `ziran/http/text` returns
+`events` with `event`, `data`, `id` and `retryMs`. The default event type is
+`message`. The retry delay is decimal text to preserve precision, or an empty
+string when absent. Invalid input throws. A final incomplete frame is discarded.
+
+The fixed and growable decoders share the existing C99 field parser. The
+[HTML event stream grammar](https://html.spec.whatwg.org/multipage/server-sent-events.html#event-stream-interpretation)
+and eventsource-stream 0.2.3 (MIT or Apache-2.0) informed the tests. Ziran text
+validates split UTF-8 without buffering the rest of a malformed stream. The
+pull interface leaves scheduling and transport errors to the consumer.
+
 ### Pinned device requests
 
 `executePinned(request: PinnedRequest): BinaryExecuteResult` from `ziran/http/text`

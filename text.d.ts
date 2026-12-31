@@ -69,6 +69,21 @@ export interface Request {
   bodyFile?: string;
 }
 
+export interface ServerEvents {
+  events: ServerEvent[];
+}
+
+export interface ServerEvent {
+  event: string;
+  data: string;
+  id: string;
+  retryMs: string;
+}
+
+export interface EventInput {
+  bytes: number[];
+}
+
 export declare function executeBinary(arg0: ExecuteBinaryRequest): BinaryExecuteResult;
 
 export declare function executeDevice(arg0: PinnedRequest): BinaryExecuteResult;
@@ -90,3 +105,5 @@ export declare function poll(arg0: number): Result;
 export declare function start(arg0: Request): Result;
 
 export declare function dateSeconds(arg0: string, arg1: number): number;
+
+export declare function parseEvents(arg0: EventInput): ServerEvents;

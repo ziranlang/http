@@ -1,5 +1,6 @@
 #include <ziran_value.h>
 #include "http-date.h"
+#include "sse-values.h"
 
 static zx_value date_entry(zx_value text, zx_value last_year) {
   char bytes[33];
@@ -214,6 +215,23 @@ typedef union BinaryExecuteResult {
   TransferResult u6;
 } BinaryExecuteResult;
 
+typedef struct ServerEvent {
+  const char *event;
+  const char *data;
+  const char *id;
+  const char *retryMs;
+} ServerEvent;
+
+typedef struct ServerEvents {
+  ZX_ARRAY ServerEvent events;
+} ServerEvents;
+
+typedef struct EventInput {
+  ZX_ARRAY double bytes;
+} EventInput;
+
+ServerEvents parseEvents(EventInput input);
+
 double dateSeconds(const char *text, double lastYear);
 
 Result start(Request request);
@@ -238,6 +256,7 @@ BinaryExecuteResult executeBinary(ExecuteBinaryRequest request);
 
 static void zx_module_init(void) {
   zxv_declared_public();
+  zxv_export("parseEvents", zxv_callback(sse_entry));
   zxv_export("dateSeconds", zxv_callback(date_entry));
   zxv_export("start", zxv_callback(start_entry));
   zxv_export("poll", zxv_callback(poll_entry));
