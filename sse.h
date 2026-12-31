@@ -27,6 +27,8 @@ enum {
 /* Both the fixed callback and growable pull interfaces use this field grammar. */
 static inline int zx_sse_field(const char *p, size_t n, int first, const char **value,
                                size_t *length, uint64_t *retry) {
+  *value = NULL;
+  *length = 0;
   if (first && n >= 3 && !memcmp(p, "\xef\xbb\xbf", 3)) {
     p += 3;
     n -= 3;
