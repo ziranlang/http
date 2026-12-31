@@ -19,7 +19,60 @@ typedef struct {
   int has_retry, started, cr, dispatched;
 } ZxSseStream;
 
-enum { ZX_SSE_NOMEM = -2, ZX_SSE_UTF8 = -1, ZX_SSE_MORE = 0, ZX_SSE_READY = 1 };
+enum {
+  ZX_SSE_LIMIT = -3,
+  ZX_SSE_NOMEM = -2,
+  ZX_SSE_UTF8 = -1,
+  ZX_SSE_MORE = 0,
+  ZX_SSE_READY = 1
+};
+
+/* Optional zero-initialized wire guard. Check a complete transport chunk before
+ * passing any of it to zx_sse_next. Count comments and both bytes of CRLF.
+ * Stop on error. The decoder handles a truncated final scalar at EOF. */
+typedef struct {
+  size_t frame;
+  unsigned char partial[4], used, content, cr;
+} ZxSseGuard;
+
+static inline int zx_sse_preflight(ZxSseGuard *g, const char *bytes, size_t n,
+                                   size_t limit) {
+  for (size_t i = 0; i < n; ++i) {
+    unsigned char c = (unsigned char)bytes[i];
+    if (g->used || c >= 128) {
+      size_t at = 0;
+      unsigned code;
+      g->partial[g->used++] = c;
+      ZxTextStatus status = zx_text_utf8_next(g->partial, g->used, &at, &code);
+      if (status == ZX_TEXT_OK) {
+        g->used = 0;
+      } else if (status != ZX_TEXT_SPLIT || g->used == sizeof g->partial) {
+        g->used = 0;
+        return ZX_SSE_UTF8;
+      }
+    }
+    if (g->cr && c != '\n') {
+      if (!g->content) {
+        g->frame = 0;
+      }
+      g->content = 0;
+    }
+    if (g->frame >= limit) {
+      return ZX_SSE_LIMIT;
+    }
+    ++g->frame;
+    g->cr = c == '\r';
+    if (c == '\n') {
+      if (!g->content) {
+        g->frame = 0;
+      }
+      g->content = 0;
+    } else if (!g->cr) {
+      g->content = 1;
+    }
+  }
+  return ZX_SSE_MORE;
+}
 
 static inline void zx_sse_dispose(ZxSseStream *s) {
   free(s->line.bytes);

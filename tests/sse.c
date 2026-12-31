@@ -37,7 +37,27 @@ static void chunks(size_t step) {
   zx_sse_dispose(&s);
 }
 
+static void wire_limit(void) {
+  const char input[] = ":🌈\r\n\r\n:123456\r\r:123456\n\n";
+  size_t length = sizeof input - 1;
+  for (size_t i = 0; i <= length; ++i) {
+    ZxSseGuard g = {0};
+    assert(zx_sse_preflight(&g, input, i, 9) == ZX_SSE_MORE);
+    assert(zx_sse_preflight(&g, input + i, length - i, 9) == ZX_SSE_MORE);
+    assert(!g.frame && !g.used);
+  }
+  ZxSseGuard g = {0};
+  assert(zx_sse_preflight(&g, input, 8, 8) == ZX_SSE_MORE);
+  assert(zx_sse_preflight(&g, input + 8, 1, 8) == ZX_SSE_LIMIT);
+  g = (ZxSseGuard){0};
+  assert(zx_sse_preflight(&g, ":\xe2", 2, 10) == ZX_SSE_MORE);
+  assert(zx_sse_preflight(&g, "\n", 1, 10) == ZX_SSE_UTF8);
+  g = (ZxSseGuard){0};
+  assert(zx_sse_preflight(&g, "\n", 1, 0) == ZX_SSE_LIMIT);
+}
+
 int main(void) {
+  wire_limit();
   for (size_t n = 1; n <= 256; n++) {
     chunks(n);
   }
