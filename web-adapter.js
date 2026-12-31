@@ -11,8 +11,42 @@ addToLibrary({
 
     async fetch(id, url, options, active, binary) {
       try {
+        // Only the embedding page can opt a cooperating origin into preserving
+        // redirect status and ordered field lines that Fetch otherwise hides.
+        const origin = globalThis.ziranHttpMetadataOrigin;
+        const metadata = !!origin && new URL(url).origin === origin && binary === 2;
+        if (metadata) {
+          options.headers.push(["Ziran-Accept-Metadata", "1"]);
+        }
         const response = await fetch(url, options);
-        if (!_zx_http_web_headers(id, response.status)) {
+        let { status, headers: fields } = response;
+        const raw = metadata && response.headers.get("Ziran-Http-Metadata");
+        if (raw) {
+          const message = JSON.parse(raw);
+          if (
+            !Number.isInteger(message.status) ||
+            message.status < 200 ||
+            message.status > 599 ||
+            !Array.isArray(message.headers)
+          ) {
+            throw new Error("Invalid HTTP metadata");
+          }
+          status = message.status;
+          fields = message.headers;
+          for (const field of fields) {
+            if (
+              !Array.isArray(field) ||
+              field.length !== 2 ||
+              typeof field[0] !== "string" ||
+              typeof field[1] !== "string"
+            ) {
+              throw new Error("Invalid HTTP field");
+            }
+          }
+          // Validate the field syntax without merging duplicates in the result.
+          new Headers(fields);
+        }
+        if (!_zx_http_web_headers(id, status)) {
           return;
         }
         const reader = response.body?.getReader();
@@ -41,9 +75,7 @@ addToLibrary({
           binary === 1
             ? 0
             : Module.zxTextNew(
-                JSON.stringify(
-                  Array.from(response.headers, ([name, value]) => ({ name, value }))
-                )
+                JSON.stringify(Array.from(fields, ([name, value]) => ({ name, value })))
               );
         _zx_http_web_complete(id, headers);
       } catch {

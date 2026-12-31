@@ -67,6 +67,17 @@ when the service is present. Browsers use fetch and AbortController with
 credentials and caching disabled. Inaccessible redirects produce `network`
 errors. Hosts release outstanding work when disposed.
 
+For `executeBinary` with a cooperating server, the embedding page can set
+`globalThis.ziranHttpMetadataOrigin` to one exact trusted URL origin. Only
+requests to that origin send `Ziran-Accept-Metadata: 1`. The server may
+return `Ziran-Http-Metadata` containing JSON such as
+`{"status":302,"headers":[["Location","/next"],["X-Tag","a"],["X-Tag","b"]]}`.
+This supplies the application status and complete ordered field list. Send a
+redirect inside a 200 response so Fetch exposes the original body. Allow the
+request header and expose the response header through CORS. Include only
+fields intended for the page. Fetch still enforces CORS and the transport
+never follows redirects. Without metadata the usual Fetch limits apply.
+
 To send a file, `start` takes its path as `bodyFile` with an empty `body`. The
 host reads the file, at most 32 MiB plus 16 bytes, so its bytes never pass
 through the program. An unreadable or longer file fails with `file`. Browsers
