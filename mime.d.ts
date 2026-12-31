@@ -14,3 +14,5 @@ export interface MimeResult {
 }
 
 export declare function createMimeDatabase(): MimeDatabase;
+
+export declare function preferredMimeType(arg0: string): string | null;

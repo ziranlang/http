@@ -32,6 +32,7 @@
       "multipart.h",
       "request.h",
       "validation.h",
+      "mime-types.h",
       "mime.h"
     ]
   },

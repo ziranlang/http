@@ -4,6 +4,7 @@
 #include "../text/encoding.h"
 #define HTTP_MIME_ZX
 #include "mime.h"
+#include "mime-types.h"
 
 enum { MIME_INVERSE = HTTP_MIME_ALIAS + 1 };
 
@@ -48,6 +49,24 @@ static char *utf8(Value text, size_t *length) {
   bytes[used] = 0;
   *length = used;
   return bytes;
+}
+
+static Value preferred_type(Value extension) {
+  if (!zxv_is_string(extension)) {
+    zxv_throw(zxv_type_error(zx("expected MIME extension")));
+  }
+  Value text = zx_text(extension);
+  if (zx_length(text) > 24) {
+    return zx_null();
+  }
+  size_t length;
+  char *bytes = utf8(text, &length);
+  if (!bytes) {
+    zxv_throw(zxv_error(zx("MIME allocation failed")));
+  }
+  const char *type = http_mime_preferred(bytes, length);
+  free(bytes);
+  return type ? zxv_string(type) : zx_null();
 }
 
 static Value folded(Value text) {
@@ -206,6 +225,8 @@ static void zx_module_init(void) {
       "addAlias(extension: string, replacement: string): void; read(text: "
       "string): void; resolve(path: string): MimeResult; extensions(type: "
       "string): string[]; }\n"
+      "export declare const preferredMimeType: (extension: string) => string | null;\n"
       "export declare const createMimeDatabase: () => MimeDatabase;\n");
+  zxv_export("preferredMimeType", zxv_callback(preferred_type));
   zxv_export("createMimeDatabase", zxv_callback(create_database));
 }

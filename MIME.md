@@ -17,6 +17,22 @@ db.addType("text/x-log", ".log");
 // db.extensions("text/plain") returns [".txt", ".log"] in registration order.
 ```
 
+## Preferred media types
+
+`preferredMimeType("JPEG")` returns `"image/jpeg"`. Pass the extension without
+its leading dot. Unknown, empty and malformed extensions return `null`. The
+caller chooses the last suffix, handles special names and decides what to do
+with a miss. This lookup never changes a `MimeDatabase` or reads the host.
+
+`http_mime_preferred(ext, length)` in `mime-types.h` accepts UTF-8 bytes and
+returns a static C string or `NULL`. Binary search uses a bounded stack key.
+Only Unicode case folds with entirely ASCII output can match these keys.
+The table retains the first association for each of the 1,408 extensions in
+`mime_guess` 2.0.5, normalized to lowercase media type essences. Its MIT
+notice is in the header. The existing BSD-licensed database remains available
+for caller-defined mappings. Host databases such as shared-mime-info vary by
+installation and can inspect file contents. This operation only labels names.
+
 ## Portable entry
 
 - `resolve(path)` takes a slash-separated path. Leading dots in the basename
