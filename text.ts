@@ -1,5 +1,6 @@
 export {
   dateSeconds,
+  parseEvents,
   start,
   poll,
   cancel,
@@ -21,5 +22,8 @@ export type {
   ExecuteBinaryRequest,
   Result,
   BinaryResult,
-  BinaryExecuteResult
+  BinaryExecuteResult,
+  EventInput,
+  ServerEvent,
+  ServerEvents
 } from "./text.c";
